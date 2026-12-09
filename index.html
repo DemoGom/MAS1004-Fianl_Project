@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한 끗</title>
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["menu-bar", "notifications"]}</script>
+<meta name="claude:search" content="A croquis (quick figure drawing) practice coach. Pick a pose category, draw a public-domain reference photo or mannequin pose against a timer, upload a photo of your drawing, and get a similarity percentage split into joint angles, proportions and gesture, or switch to a clothing mode that judges folds and silhouette, with feedback grounded in those numbers and an overlay of both skeletons. Like a gesture-drawing timer site with pose-estimation scoring and a practice log of weak body parts.">
+<style>
+/* VOICE everyday practice tool, calm and exact, like a drawing teacher's marked-up sheet
+   IDEA a croquis sheet with a teacher's blue reference line and red correction marks over it
+   PICTURE the reference mannequin and your drawing side by side, joints you can drag; result overlays both skeletons
+   COLOUR white paper, graphite ink, non-photo blue for the reference, vermilion for your drawing, green/amber for marks
+   TYPE Pretendard (shipped with the page), one family, weight for hierarchy
+   LAYOUT laptop: two equal sheets, then result band (score | overlay | feedback), then log; phone: stacked */
+@font-face{font-family:"Pretendard";src:url("font/PretendardVariable.woff2") format("woff2-variations");font-weight:45 920;font-display:swap}
+:root{color-scheme:light;--bg:#fbfcff;--ink:#13235c;--mute:#5a6a9a;--line:#13235c;--soft:#dbe4f7;--panel:#ffffff;--blue:#a9bdf7;--red:#2b5ce6;--good:#2b5ce6;--warn:#6f88d8;--paper:#ffffff;--px:3px;--sh:4px 4px 0 #13235c}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 "Pretendard",system-ui,sans-serif;letter-spacing:-.005em;-webkit-font-smoothing:antialiased;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{padding-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,44px);line-height:1.05;letter-spacing:-.02em;margin:0;font-weight:700}
+h2{font-size:22px;margin:0 0 12px;letter-spacing:-.01em}
+.sub{color:var(--mute);margin:6px 0 0;max-width:64ch}
+.hand{font-size:17px;font-weight:700;line-height:1.2}
+.sheets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+.card{border:1px solid var(--line);border-radius:14px;background:var(--panel);padding:14px;display:flex;flex-direction:column;gap:12px}
+.cardhead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.cardhead .hand{color:var(--blue)}
+#drawCard .cardhead .hand{color:var(--red)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button,select{font:inherit;font-size:15px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--mute)}
+button:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button.go{background:var(--red);color:#fff;border-color:var(--red);font-weight:600}
+button:disabled{opacity:.45;cursor:not-allowed}
+.stage{position:relative;border-radius:10px;overflow:hidden;background:var(--paper);aspect-ratio:3/4;max-height:620px;width:100%;margin:0 auto}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.timer{position:absolute;top:10px;right:10px;background:rgba(20,20,24,.82);color:#fff;border-radius:10px;padding:4px 12px;font-size:28px;font-variant-numeric:tabular-nums;font-weight:600}
+.timer.hide{display:none}
+.cover{position:absolute;inset:0;background:rgba(20,20,24,.92);color:#fff;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;text-align:center;padding:20px}
+.cover b{font-size:20px}
+.cover button{background:#fff;color:#1b1c1f;border-color:#fff}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--mute);min-height:44px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--red)}
+.tsel{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mute)}
+.gal{display:grid;gap:14px;margin-top:12px}
+.grp{display:grid;grid-template-columns:minmax(0,180px) minmax(0,1fr);gap:14px;align-items:start;border-top:1px solid var(--line);padding-top:14px}
+.gref{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:start}
+.gref img{width:56px;height:74px;object-fit:cover;border-radius:6px;background:var(--paper)}
+.gref b{display:block;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.gref span{font-size:13px;color:var(--mute)}
+.strip{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px;scroll-snap-type:x proximity}
+.dc{flex:none;width:112px;min-height:0;padding:6px;display:grid;gap:2px;text-align:left;scroll-snap-align:start;border-radius:10px}
+.dc img,.dc .ph{width:100%;height:120px;object-fit:cover;border-radius:6px;background:var(--paper);display:block}
+.dc .ph{display:flex;align-items:center;justify-content:center;color:#888;font-size:13px}
+.dc b{font-size:16px;font-variant-numeric:tabular-nums}
+.dc span{font-size:13px;color:var(--mute);white-space:nowrap}
+dialog{border:0;border-radius:16px;padding:0;max-width:min(920px,94vw);width:100%;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.dlg{padding:18px;display:grid;gap:14px}
+.dlg .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.dlg .pair img,.dlg .pair canvas{width:100%;max-height:60vh;object-fit:contain;background:var(--paper);border-radius:10px}
+.dlg .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
+.weakbox{max-width:640px;margin-top:36px}
+.timer.end{background:#d63a20}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cap{color:var(--mute);font-size:14px;margin:0}
+.cap a{color:inherit}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:760px;margin-top:16px}
+.modes button{min-height:64px;text-align:left;padding:10px 16px;display:grid;gap:2px;border-radius:12px}
+.modes button b{font-size:16px}
+.modes button span{font-size:14px;color:var(--mute)}
+.modes button.on{background:var(--ink);color:var(--bg)}
+.modes button.on span{color:color-mix(in srgb,var(--bg) 75%,transparent)}
+.rub{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:8px}
+.rub li{display:grid;grid-template-columns:2em minmax(0,1fr);gap:8px;align-items:start}
+.rub i{font-style:normal;font-weight:700;font-size:18px;text-align:center;line-height:1.3}
+.rub .ok i{color:var(--good)}.rub .mid i{color:var(--warn)}.rub .no i{color:var(--red)}
+.rub b{display:block;font-size:15px}.rub span{color:var(--mute);font-size:15px}
+.item.judge .bar i{background:var(--warn)}
+.drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#55585f;padding:24px;border:2px dashed #c9cbd0;border-radius:10px;cursor:pointer}
+.drop.over{border-color:#d63a20;background:#fff4f1}
+.drop b{font-size:18px;color:#1b1c1f}
+.status{font-size:14px;color:var(--mute);min-height:22px;margin:0}
+.status.err{color:var(--red)}
+.bar{height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--blue);width:0}
+.result{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1fr) minmax(0,1.3fr);gap:24px;align-items:start}
+.sample{display:inline-block;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:1px 8px;margin-bottom:10px}
+.big{font-size:clamp(64px,9vw,104px);font-weight:700;line-height:1;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.big small{font-size:.4em;font-weight:600;color:var(--mute)}
+.items{display:grid;gap:12px;margin-top:18px}
+.item .lab{display:flex;justify-content:space-between;font-size:15px}
+.item .lab b{font-variant-numeric:tabular-nums}
+.item .bar{height:10px;border-radius:5px;margin-top:4px}
+.item .bar i{background:var(--ink)}
+.fig{position:relative;aspect-ratio:3/4;background:var(--paper);border-radius:12px;border:1px solid var(--line)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin-top:8px}
+.legend span::before{content:"";display:inline-block;width:18px;height:4px;border-radius:2px;margin-right:6px;vertical-align:middle;background:currentColor}
+.fb h3{font-size:17px;margin:0 0 8px}
+.fb ul{list-style:none;padding:0;margin:0 0 18px;display:grid;gap:10px}
+.fb li{border-left:4px solid var(--good);padding:2px 0 2px 12px}
+.fb .bad li{border-color:var(--red)}
+.fb li b{display:block}
+.fb li span{color:var(--mute);font-size:15px}
+.fb li em{display:block;font-style:normal;font-size:15px;margin-top:2px}
+.src{font-size:13px;color:var(--mute)}
+.log{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px}
+.hist{display:grid;gap:6px}
+.hrow{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.3fr) 3.2em;gap:10px;align-items:center;font-size:14px}
+.hrow .d{color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.hrow .n{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .bar{height:10px;border-radius:5px}
+.hrow .bar i{background:var(--red)}
+.hrow b{text-align:right;font-variant-numeric:tabular-nums}
+.weak{display:grid;gap:10px}
+.wrow{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:15px}
+.dev{position:relative;height:12px;background:var(--line);border-radius:6px}
+.dev::after{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:2px;background:var(--mute)}
+.dev i{position:absolute;top:0;bottom:0;border-radius:6px;background:var(--red)}
+.wrow b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{color:var(--mute);font-size:15px;grid-column:1/-1}
+footer{color:var(--mute);font-size:13px}
+.ldrop{border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--mute);font-size:15px;cursor:pointer;display:block}
+.ldrop.over{border-color:var(--red);color:var(--ink)}
+.libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.lc{border:1px solid var(--line);border-radius:10px;padding:8px;display:grid;gap:6px;align-content:start}
+.lc img,.lc .ph{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:6px;background:var(--paper);display:block}
+.lc b{font-size:13px;line-height:1.3;overflow-wrap:anywhere}
+.lc em{font-style:normal;font-size:12px;color:var(--warn)}
+.lc select{width:100%;min-height:40px;font-size:14px;padding:0 6px}
+.lc .row{flex-wrap:nowrap;gap:6px}.lc .row button{flex:1;min-height:40px;padding:0 6px;font-size:14px}
+.lc button.warn{background:var(--red);color:#fff;border-color:var(--red)}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top .home{font-weight:800;font-size:18px;border:0;background:none;padding:0 4px;letter-spacing:-.02em}
+.top .back{min-height:40px;font-size:14px}
+.top .now{color:var(--mute);font-size:15px}
+.hero{min-height:min(70vh,640px);display:grid;align-content:center;gap:28px}
+.hero.hasCover{grid-template-columns:minmax(0,1fr) minmax(220px,360px);align-items:center;gap:40px}
+.hero.hasCover .homeCover{grid-column:2;grid-row:1;margin:0}
+.hero.hasCover .heroTxt{grid-column:1;grid-row:1;display:grid;gap:28px}
+.homeCover img{display:block;width:100%;max-height:72vh;object-fit:contain;border-radius:14px;background:#fff}
+@media (max-width:760px){.hero.hasCover{grid-template-columns:1fr}.hero.hasCover .homeCover{grid-column:1;grid-row:1;max-width:260px;justify-self:center}.hero.hasCover .heroTxt{grid-row:2}}
+.hero h1{font-size:clamp(40px,7vw,72px);font-weight:800;letter-spacing:-.04em}
+.big2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:900px}
+.big2 button{min-height:170px;text-align:left;padding:22px 24px;border-radius:18px;display:grid;align-content:space-between;gap:12px;background:var(--panel)}
+.big2 button b{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.big2 button span{font-size:15px;color:var(--mute);line-height:1.5}
+.big2 button i{font-style:normal;font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:10px}
+.big2 button:hover{border-color:var(--ink)}
+.big2 button.on{outline:2px solid var(--ink);background:var(--panel);color:var(--ink)}
+.hero .sub{max-width:72ch;font-size:17px}
+@media(max-width:640px){.big2{grid-template-columns:minmax(0,1fr)}.big2 button{min-height:130px}}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(max-width:900px){.result{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.fb{grid-column:1/-1}.log{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){.grp{grid-template-columns:minmax(0,1fr)}.dlg .pair{grid-template-columns:minmax(0,1fr)}.sheets,.result{grid-template-columns:minmax(0,1fr)}.hrow{grid-template-columns:auto minmax(0,1fr) 3.2em}.hrow .bar{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== 한 끗 pixel theme: white grid paper, one blue family, Galmuri ===== */
+@font-face{font-family:"G11";src:url("font/Galmuri11.woff2") format("woff2");font-display:swap}
+@font-face{font-family:"G11";src:url("font/Galmuri11-Bold.woff2") format("woff2");font-weight:700 900;font-display:swap}
+@font-face{font-family:"G14";src:url("font/Galmuri14.woff2") format("woff2");font-display:swap}
+body{font:16px/1.7 "G11","Pretendard",system-ui,sans-serif;letter-spacing:0;background-color:var(--bg);background-image:linear-gradient(var(--soft) 1px,transparent 1px),linear-gradient(90deg,var(--soft) 1px,transparent 1px);background-size:20px 20px;-webkit-font-smoothing:none}
+h1,h2,.hero h1,.big,.big2 button b,.top .home{font-family:"G14","G11",sans-serif;font-weight:400;letter-spacing:0}
+.hero h1{font-size:clamp(64px,11vw,132px);line-height:1;text-shadow:6px 6px 0 var(--blue);letter-spacing:4px}
+h1{text-shadow:3px 3px 0 var(--blue)}
+h2{font-size:24px}
+.hero .sub,.sub{color:var(--mute)}
+.hand{font-weight:700;font-size:16px}
+.cardhead .hand,#drawCard .cardhead .hand{color:var(--ink)}
+.card,.big2 button,.fig,.lc,dialog,.homeCover img{border:var(--px) solid var(--ink);border-radius:0;box-shadow:5px 5px 0 var(--ink);background:#fff}
+.card{padding:14px}
+button,select{border:var(--px) solid var(--ink);border-radius:0;background:#fff;color:var(--ink);box-shadow:var(--sh);font-size:15px;transition:transform .05s}
+button:hover{border-color:var(--ink);background:#eef3ff}
+button:active{transform:translate(3px,3px);box-shadow:1px 1px 0 var(--ink)}
+button.on{background:var(--ink);color:#fff}
+button.go,.big2 #goDraw{background:var(--red);color:#fff;border-color:var(--ink)}
+button.go:hover{background:#1f4cd0}
+.big2 #goDraw span,.big2 #goDraw i{color:#dfe6ff;border-color:#9fb6f5}
+.big2 button{border-radius:0;min-height:150px}
+.big2 button:hover{background:#eef3ff}.big2 #goDraw:hover{background:#1f4cd0}
+.big2 button.on{outline:0;background:var(--ink);color:#fff}.big2 button.on span,.big2 button.on i{color:#c8d4f7;border-color:#3b4f8f}
+.big2 button i{border-top:2px dashed currentColor;opacity:.9}
+.top .home{border:0;box-shadow:none;background:none;font-size:22px;text-shadow:2px 2px 0 var(--blue)}
+.top .home:hover{background:none}
+.top .back{min-height:40px;box-shadow:3px 3px 0 var(--ink)}
+.chips button{min-height:38px;padding:0 12px;box-shadow:3px 3px 0 var(--ink)}
+.stage{border-radius:0;border:var(--px) solid var(--ink);background:#fff}
+.timer{border-radius:0;background:var(--ink);font-family:"G14",monospace;font-weight:400;border:3px solid #fff;box-shadow:4px 4px 0 var(--red)}
+.timer.end{background:var(--red)}
+.cover{background:rgba(19,35,92,.93)}
+.clothEmpty{background:rgba(251,252,255,.96);color:var(--ink)}
+.clothEmpty span{color:var(--mute)}
+#clothEmpty button{background:#c4e4ff;color:var(--ink);border-color:var(--ink);box-shadow:4px 4px 0 var(--ink)}
+.cover b{font-family:"G14";font-weight:400;font-size:24px}
+.cover button{background:#fff;color:var(--ink);border-color:#fff;box-shadow:4px 4px 0 var(--red)}
+.drop{border:3px dashed var(--ink);border-radius:0;color:var(--mute);background:repeating-linear-gradient(45deg,#eef3fd 0 10px,#fff 10px 20px)}
+.drop b{color:var(--ink)}
+.drop.over{border-color:var(--red);background:#e6edff}
+.chk input{accent-color:var(--red)}
+.bar{border-radius:0;background:#fff;border:2px solid var(--ink);height:12px}
+.bar i{background:var(--red)}
+.item .bar{height:16px;border-radius:0;padding:2px;background:#fff}
+.item .bar i{background:repeating-linear-gradient(90deg,var(--red) 0 10px,transparent 10px 13px)}
+.item.judge .bar i{background:repeating-linear-gradient(90deg,var(--warn) 0 10px,transparent 10px 13px)}
+.hrow .bar{border-radius:0;height:14px}
+.hrow .bar i{background:repeating-linear-gradient(90deg,var(--red) 0 8px,transparent 8px 10px)}
+.dev{border-radius:0;background:#fff;border:2px solid var(--ink)}
+.dev i{border-radius:0;background:var(--red)}
+.big{color:var(--red);text-shadow:4px 4px 0 var(--blue)}
+.big small{color:var(--ink);font-weight:400}
+.sample{border:2px solid var(--ink);border-radius:0}
+.legend span::before{border-radius:0;height:6px}
+.fb li{border-left:6px solid var(--red)}
+.fb .bad li{border-left:6px dashed var(--ink)}
+.fb li span,.fb li em,.rub span{font-family:"Pretendard",system-ui,sans-serif;-webkit-font-smoothing:antialiased;line-height:1.65}
+.rub i{color:var(--red)}.rub .mid i{color:var(--warn)}.rub .no i{color:var(--ink)}
+#resultBand{background:rgba(255,255,255,.85)!important;border-block:3px solid var(--ink)!important}
+.grp{border-top:2px dashed var(--ink)}
+.gref img,.dc img,.dc .ph,.lc img,.lc .ph{border-radius:0;border:2px solid var(--ink)}
+.dc{border-radius:0;box-shadow:3px 3px 0 var(--ink)}
+dialog{border-radius:0}
+dialog::backdrop{background:rgba(19,35,92,.55)}
+.dlg .pair img,.dlg .pair canvas{border-radius:0;border:2px solid var(--ink)}
+.ldrop{border:3px dashed var(--ink);border-radius:0;background:repeating-linear-gradient(45deg,#eef3fd 0 10px,#fff 10px 20px)}
+.ldrop.over{border-color:var(--red)}
+.lc{box-shadow:4px 4px 0 var(--ink)}
+.lc em{color:var(--red)}
+.lc button.warn{background:var(--ink);color:#fff}
+.status.err{color:var(--ink);font-weight:700}
+.status.err::before{content:"! ";color:var(--red)}
+.homeCover img{background:#fff;padding:8px;max-height:min(72vh,620px)}
+footer{color:#a3afd0}
+/* match the approved mock: chunky Galmuri11 bold for labels, larger body */
+body{font-size:17px}
+h2,.big2 button b,.top .home,.hand,.bub,.tag,button,select{font-family:"G11",sans-serif}
+h2,.big2 button b{font-weight:700}
+.big2 button b{font-size:24px}
+h2{font-size:24px!important}
+.hero .sub{font-size:19px}
+.big2 button span{font-size:16px}
+.fb li span,.fb li em,.rub span{font-family:"G11",sans-serif;-webkit-font-smoothing:none}
+.ttl{display:flex;align-items:flex-end;flex-wrap:wrap;gap:10px 22px}
+.tag{display:inline-block;margin-bottom:14px;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);background:#fff;padding:2px 10px;font-size:14px;font-weight:700;color:var(--ink)}
+#scrHome .heroTxt{display:grid;gap:28px}
+#mHome{width:220px;height:106px}
+#scrHome .mrow{gap:18px;margin-bottom:18px}
+#bHome{font-size:16px;padding:6px 14px}
+/* choice colour */
+:root{--pick:#a2b6e4;--pickH:#8fa6dc}
+button.on,.big2 button.on,button.go,.big2 #goDraw,.chips button.on{background:var(--pick);color:var(--ink);border-color:var(--ink)}
+button.go:hover,.big2 #goDraw:hover,button.on:hover{background:var(--pickH)}
+.big2 #goDraw span,.big2 #goDraw i,.big2 button.on span,.big2 button.on i{color:var(--ink);border-color:var(--ink)}
+.big2 button.on span,.big2 #goDraw span{opacity:.8}
+button:hover{background:#eef2fb}
+.cover button{box-shadow:4px 4px 0 var(--pick)}
+button.go,.big2 #goDraw{background:#c4e4ff}
+button.go:hover,.big2 #goDraw:hover{background:#addaff}
+button:hover,.big2 button:hover{background:#e4f3ff}
+.big2 button:hover{background:#eef0f4}
+#refUpBtn{font-size:19px;font-weight:700;padding:14px 22px;background:#f2f3f6}#refUpBtn:hover{background:#e6e8ed}#nextPose{align-self:center}
+.big2 button.on,.big2 button.on:hover{background:#d3def5}
+.chk input{accent-color:var(--pick)}
+.mrow{display:flex;align-items:center;gap:12px;margin:0 0 10px}
+.top .mrow{margin:0 0 0 auto}
+.masc{display:inline-block;width:90px;height:47px;flex:none;animation:mbob 1.6s steps(2,jump-none) infinite}
+.masc.sm{width:150px;height:72px}
+.masc img{width:100%;height:100%;display:block;object-fit:contain;image-rendering:auto;user-select:none}
+.masc.m2{animation:mbob .8s steps(2,jump-none) infinite}
+.masc.m4{animation:mside 1.6s steps(4,jump-none) infinite}
+@keyframes mside{0%{transform:translate(-3px,0)}33%{transform:translate(0,-3px)}66%{transform:translate(3px,0)}100%{transform:translate(0,-3px)}}
+.masc.hop{animation:mhop .5s steps(3) 3}
+.masc.draw{animation:mbob .5s steps(2,jump-none) infinite}
+@keyframes mbob{0%{transform:translateY(0)}100%{transform:translateY(-3px)}}
+@keyframes mhop{0%,100%{transform:translateY(0)}50%{transform:translateY(-12px)}}
+.bub{position:relative;margin:0;background:#fff;border:3px solid var(--ink);box-shadow:3px 3px 0 var(--ink);padding:4px 12px;font-size:14px;color:var(--ink);max-width:36ch;line-height:1.5}
+.bub:empty{display:none}
+.bub{word-break:keep-all}
+.paw{display:inline-block;width:26px;height:21px;vertical-align:-5px;margin-left:4px}
+#mRes{flex:none}
+.result .mrow{margin-bottom:22px!important;gap:16px}
+#bRes{font-size:14px;padding:4px 10px}
+.bub::before{content:"";position:absolute;left:-9px;top:50%;margin-top:-5px;width:9px;height:10px;background:var(--ink);clip-path:polygon(100% 0,0 50%,100% 100%)}
+@media(prefers-reduced-motion:reduce){.masc,.masc.m2,.masc.m4{animation:none}}
+@media(max-width:640px){.mDraw .bub{display:none}}
+.legend.mk span::before{display:none}
+.legend .sw::before{height:12px!important;width:14px!important;background:var(--c)!important}
+.legend.mk i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;box-sizing:border-box}
+.legend.mk .m1{background:var(--red)}.legend.mk .m2{border:3px solid var(--red);background:#fff}.legend.mk .m3{border:3px solid var(--ink);background:linear-gradient(45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%),linear-gradient(-45deg,transparent 42%,var(--ink) 42% 58%,transparent 58%)}
+</style>
+</head>
+<body>
+<div class="screen" id="scrHome">
+<section class="band"><div class="wrap hero">
+  <div class="heroTxt"><div><div class="mrow"><span class="masc" id="mHome" aria-hidden="true"></span><p class="bub" id="bHome">AI 크로키 코치 크로캣입니다 <svg class="paw" viewBox="0 0 11 9" shape-rendering="crispEdges" aria-hidden="true" fill="currentColor"><rect x="3" y="0" width="1.02" height="1.02"/><rect x="4" y="0" width="1.02" height="1.02"/><rect x="6" y="0" width="1.02" height="1.02"/><rect x="7" y="0" width="1.02" height="1.02"/><rect x="3" y="1" width="1.02" height="1.02"/><rect x="4" y="1" width="1.02" height="1.02"/><rect x="6" y="1" width="1.02" height="1.02"/><rect x="7" y="1" width="1.02" height="1.02"/><rect x="0" y="2" width="1.02" height="1.02"/><rect x="1" y="2" width="1.02" height="1.02"/><rect x="9" y="2" width="1.02" height="1.02"/><rect x="10" y="2" width="1.02" height="1.02"/><rect x="0" y="3" width="1.02" height="1.02"/><rect x="1" y="3" width="1.02" height="1.02"/><rect x="9" y="3" width="1.02" height="1.02"/><rect x="10" y="3" width="1.02" height="1.02"/><rect x="3" y="4" width="1.02" height="1.02"/><rect x="4" y="4" width="1.02" height="1.02"/><rect x="5" y="4" width="1.02" height="1.02"/><rect x="6" y="4" width="1.02" height="1.02"/><rect x="7" y="4" width="1.02" height="1.02"/><rect x="2" y="5" width="1.02" height="1.02"/><rect x="3" y="5" width="1.02" height="1.02"/><rect x="4" y="5" width="1.02" height="1.02"/><rect x="5" y="5" width="1.02" height="1.02"/><rect x="6" y="5" width="1.02" height="1.02"/><rect x="7" y="5" width="1.02" height="1.02"/><rect x="8" y="5" width="1.02" height="1.02"/><rect x="1" y="6" width="1.02" height="1.02"/><rect x="2" y="6" width="1.02" height="1.02"/><rect x="3" y="6" width="1.02" height="1.02"/><rect x="4" y="6" width="1.02" height="1.02"/><rect x="5" y="6" width="1.02" height="1.02"/><rect x="6" y="6" width="1.02" height="1.02"/><rect x="7" y="6" width="1.02" height="1.02"/><rect x="8" y="6" width="1.02" height="1.02"/><rect x="9" y="6" width="1.02" height="1.02"/><rect x="1" y="7" width="1.02" height="1.02"/><rect x="2" y="7" width="1.02" height="1.02"/><rect x="3" y="7" width="1.02" height="1.02"/><rect x="4" y="7" width="1.02" height="1.02"/><rect x="5" y="7" width="1.02" height="1.02"/><rect x="6" y="7" width="1.02" height="1.02"/><rect x="7" y="7" width="1.02" height="1.02"/><rect x="8" y="7" width="1.02" height="1.02"/><rect x="9" y="7" width="1.02" height="1.02"/><rect x="2" y="8" width="1.02" height="1.02"/><rect x="3" y="8" width="1.02" height="1.02"/><rect x="4" y="8" width="1.02" height="1.02"/><rect x="6" y="8" width="1.02" height="1.02"/><rect x="7" y="8" width="1.02" height="1.02"/><rect x="8" y="8" width="1.02" height="1.02"/></svg></p></div><div class="ttl"><h1>한 끗</h1></div>
+  <p class="sub">종이에 그린 크로키를 사진으로 올리면, AI가 한 끗 한 끗 비교하고 고칠 곳을 알려줘요.</p></div>
+  <div class="big2">
+    <button id="goDraw"><b>크로키 하기</b><span>연습 종류를 고르고 타이머에 맞춰 그려요.</span><i>자세 · 관절과 구도 / 옷 주름과 형태</i></button>
+    <button id="goLog"><b>지난 기록</b><span>카테고리와 참고 사진별로 그동안 그린 그림을 모아 봐요.</span><i id="homeLog">아직 기록이 없어요</i></button>
+  </div></div>
+</div></section>
+</div>
+
+<div class="screen" id="scrPick" hidden>
+<header class="band"><div class="wrap top"><button class="home" data-go="home">한 끗</button><button class="back" data-go="home">← 처음으로</button></div></header>
+<section class="band" style="padding-top:8px"><div class="wrap">
+  <div class="mrow"><span class="masc sm" id="mPick" aria-hidden="true"></span><h2 style="font-size:30px;letter-spacing:-.03em;margin:0">어떤 걸 연습할까요?</h2></div>
+  <p class="sub" style="margin:-4px 0 22px">평가 기준이 달라요. 언제든 다시 바꿀 수 있어요.</p>
+  <div class="big2" id="modes" role="radiogroup" aria-label="연습 모드">
+    <button role="radio" data-m="pose"><b>자세 · 관절과 구도</b><span>운동선수의 역동적인 사진을 보고 그려요. 관절 각도 · 신체 비율 · 동세 · 형태감을 재서 점수를 매겨요.</span><i>달리기 · 점프 · 던지기 등 · 마네킹 포즈</i></button>
+    <button role="radio" data-m="cloth"><b>옷 주름과 형태</b><span>옷 입은 사람을 그려요. 자세 점수와 함께 주름 시작점 · 천의 흐름 · 실루엣을 Claude가 평가해요.</span><i id="clothCats">교복, 원피스, 캐주얼 등</i></button>
+  </div>
+  <div class="row" style="margin-top:18px"><button id="libOpen2">내 사진 관리</button><span class="cap">직접 모은 사진을 올려 연습에 섞을 수 있어요.</span></div>
+</div></section>
+</div>
+
+<div class="screen" id="scrDraw" hidden>
+<header class="band" style="padding-bottom:0"><div class="wrap top"><button class="home" data-go="home">한 끗</button><button class="back" data-go="pick">← 연습 종류</button><span class="now" id="nowMode"></span><span class="mrow mDraw"><span class="masc sm" id="mDraw" aria-hidden="true"></span><span class="bub" id="bDraw">준비되면 "그리기 시작"!</span></span></div></header>
+<section class="band" style="padding-top:12px"><div class="wrap sheets">
+  <div class="card" id="refCard">
+    <div class="cardhead"><span class="hand">참고 포즈</span>
+      <div class="row">
+        <select id="dur" aria-label="타이머 길이"><option value="30">30초</option><option value="60" selected>1분</option><option value="120">2분</option><option value="300">5분</option></select>
+        <button id="tStart">그리기 시작</button><button id="tDone" class="go" hidden>다 그렸어요</button><button id="tFloat" hidden title="다른 창 위에 떠 있는 작은 타이머">작은 창</button>
+      </div>
+    </div>
+    <div class="chips" id="cats"></div>
+    <div class="stage" id="refStage"><canvas id="refCv"></canvas><div class="cover clothEmpty" id="clothEmpty" hidden><b>옷 사진이 아직 없어요</b><span>옷 입은 인물 사진을<br>"내 사진"에 올리면 여기서 연습할 수 있어요.</span><button id="clothEmptyBtn">내 사진 올리기</button></div><div class="timer hide" id="timer">1:00</div><div class="cover" id="cover" hidden><b>시간이 끝났어요</b><span>그림을 찍어서 올려 주세요.</span><button id="peek">참고 다시 보기</button></div></div>
+    <div class="row" style="justify-content:space-between">
+      <p class="cap" id="refCap"></p>
+      <label class="chk"><input type="checkbox" id="hideEnd" checked>시간이 끝나면 참고 가리기</label><p class="cap" id="floatNote" hidden></p><div class="row"><button id="nextPose">다른 포즈</button><button id="refUpBtn">내 사진으로 할래요</button></div>
+    </div>
+  </div>
+
+  <div class="card" id="drawCard">
+    <div class="cardhead"><span class="hand">내 그림</span>
+      <div class="row"><button id="newDraw" disabled>다른 그림</button><button id="score" class="go" disabled>채점하기</button></div>
+    </div>
+    <div class="stage" id="drawStage"><canvas id="drawCv"></canvas>
+      <label class="drop" id="drop" for="drawFile"><b>그림 사진을 올려주세요</b><span>여기를 누르거나 파일을 끌어다 놓으세요.<br>종이 그림은 위에서 똑바로 찍으면 관절을 더 잘 찾아요.</span></label>
+    </div>
+    <input type="file" id="drawFile" accept="image/*" class="vh">
+    <div class="bar" id="loadBar" hidden><i></i></div>
+    <div class="tsel"><label for="drawTime">그린 시간</label><select id="drawTime"><option value="30">30초</option><option value="60" selected>1분</option><option value="120">2분</option><option value="300">5분</option><option value="600">10분</option><option value="0">모름</option></select><span id="timeNote">타이머 없이 그렸다면 직접 골라 주세요.</span></div>
+    <p class="status" id="status">점을 끌어서 관절 위치를 고칠 수 있어요. 좌우는 그림 속 인물 기준이에요.</p>
+    <div class="row">
+      <button id="reDetect" disabled>관절 다시 찾기</button>
+      <button id="aiJoints" disabled hidden>AI에게 관절 찾기</button>
+      <button id="placeRef" disabled>참고 포즈로 점 놓기</button>
+    </div>
+  </div>
+</div></section>
+
+<section class="band" id="resultBand" hidden style="background:var(--panel);border-block:1px solid var(--line)"><div class="wrap result" id="result">
+  <div>
+    <span class="sample" id="sampleTag">예시 결과 · 첫 그림을 채점하면 바뀌어요</span>
+    <div class="mrow" style="margin-bottom:8px"><span class="masc sm" id="mRes" aria-hidden="true"></span><p class="bub" id="bRes"></p></div><div class="big" id="total">0<small>%</small></div>
+    <div class="items" id="items"></div>
+  </div>
+  <div>
+    <div class="fig"><canvas id="ovCv"></canvas></div>
+    <div class="legend"><span style="color:var(--blue)">참고 뼈대</span><span style="color:var(--ink)">내 그림 뼈대</span><span class="sw" style="--c:rgba(169,189,247,.5)">참고 실루엣</span><span class="sw" style="--c:rgba(19,35,92,.18)">내 그림 덩어리</span></div>
+    <div class="legend mk" style="margin-top:2px"><span><i class="m1"></i>잘 맞음</span><span><i class="m2"></i>조금 어긋남</span><span><i class="m3"></i>많이 어긋남</span></div>
+  </div>
+  <div class="fb" id="fb"></div>
+</div></section>
+
+</div>
+
+<div class="screen" id="scrLog" hidden>
+<header class="band" style="padding-bottom:0"><div class="wrap top"><button class="home" data-go="home">한 끗</button><button class="back" data-go="home">← 처음으로</button><button class="back" data-go="pick">크로키 하러 가기</button></div></header>
+<section class="band"><div class="wrap">
+  <div class="mrow"><span class="masc sm" id="mLog" aria-hidden="true"></span><h2 style="font-size:30px;letter-spacing:-.03em;margin:0">지난 기록</h2></div><p class="cap" id="logSum" style="margin:-6px 0 10px"></p><div class="chips" id="logCats"></div><div class="gal" id="gal"></div>
+  <div class="weakbox">
+  <div><h2>자주 틀리는 부위</h2><p class="cap" style="margin:-6px 0 12px">가운데 선이 참고와 같은 길이예요. 왼쪽은 짧게, 오른쪽은 길게 그린 거예요.</p><div class="weak" id="weak"></div></div></div>
+</div></section>
+</div>
+<dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
+<dialog id="libDlg" aria-labelledby="libH"><div class="dlg">
+  <div class="row" style="justify-content:space-between"><h2 id="libH" style="margin:0">내 사진</h2><button id="libX">닫기</button></div>
+  <p class="cap" id="libNote">직접 찾은 사진을 모아 두는 곳이에요. 관절을 자동으로 찾아 저장하고, 같은 모드·카테고리 연습에 섞어 보여줘요.</p>
+  <div class="row"><label class="tsel" for="libMode">모드</label><select id="libMode"><option value="pose">자세 · 관절과 구도</option><option value="cloth">옷 주름과 형태</option></select>
+    <label class="tsel" for="libCat">카테고리</label><select id="libCat"></select></div>
+  <label class="ldrop" id="libDrop" for="libFile"><b style="color:var(--ink)">사진 고르기</b><br>여러 장을 한 번에 고르거나 여기로 끌어다 놓으세요. 위에서 고른 모드·카테고리로 들어가요.</label>
+  <input type="file" id="libFile" accept="image/*" multiple class="vh">
+  <div class="bar" id="libBar" hidden><i></i></div><p class="status" id="libStatus"></p>
+  <div class="libgrid" id="libGrid"></div>
+</div></dialog>
+<footer class="band" id="foot"><div class="wrap">자세 모드 사진은 Wikimedia Commons의 스포츠 사진(CC 라이선스·퍼블릭 도메인, 사진마다 작가와 라이선스 표시)이고, 옷 모드 기본 사진은 무료 사진 사이트 ぱくたそ(pakutaso.com)의 사진이고, "내 사진"에 직접 올린 사진으로도 연습할 수 있어요(올린 사진은 내 계정에만 저장돼요). 자세 모드 사진은 관절이 정확히 잡힌 것만 남겼어요. 마네킹 포즈는 앱이 직접 그렸어요. 관절 찾기는 MediaPipe Pose Landmarker, 피드백 문장과 관절 찾기 보조는 Claude가 맡아요. 점수는 자세를 얼마나 잘 잡았는지를 보여줄 뿐, 그림의 좋고 나쁨을 재지는 않아요.</div></footer>
+
+<script type="module">
+{
+const $=id=>document.getElementById(id);
+const J=['head','rS','lS','rE','lE','rW','lW','rH','lH','rK','lK','rA','lA'];
+const JN={head:'머리',rS:'오른 어깨',lS:'왼 어깨',rE:'오른 팔꿈치',lE:'왼 팔꿈치',rW:'오른 손목',lW:'왼 손목',rH:'오른 골반',lH:'왼 골반',rK:'오른 무릎',lK:'왼 무릎',rA:'오른 발목',lA:'왼 발목'};
+const BONES=[['rS','lS'],['rS','rE'],['rE','rW'],['lS','lE'],['lE','lW'],['rS','rH'],['lS','lH'],['rH','lH'],['rH','rK'],['rK','rA'],['lH','lK'],['lK','lA']];
+const P=(a)=>{const o={};J.forEach((k,i)=>o[k]={x:a[i*2],y:a[i*2+1]});return o};
+// poses in a 300x400 box: head, rS, lS, rE, lE, rW, lW, rH, lH, rK, lK, rA, lA
+const POSES=[
+ {n:'콘트라포스토로 선 자세',c:'stand',p:P([150,58,118,104,180,98,108,160,196,156,116,214,212,204,128,196,168,204,132,285,178,284,138,372,196,364])},
+ {n:'허리에 손 얹고 선 자세',c:'stand',p:P([150,60,120,102,180,100,95,145,198,160,125,190,205,215,130,200,170,198,125,285,185,285,120,372,200,372])},
+ {n:'걷는 자세',c:'move',p:P([160,56,145,100,168,100,125,155,186,150,118,205,200,198,148,200,162,200,120,280,185,278,95,362,190,366])},
+ {n:'달리는 자세',c:'move',p:P([170,62,150,104,180,102,120,150,206,140,150,186,232,110,150,200,168,198,205,250,120,275,190,322,80,330])},
+ {n:'별 모양 점프',c:'move',p:P([150,70,120,110,180,110,80,80,220,80,55,40,245,40,132,205,168,205,100,280,200,280,78,350,222,350])},
+ {n:'의자에 앉은 자세',c:'sit',p:P([150,80,120,125,180,125,110,185,192,185,130,232,178,235,132,225,170,225,115,250,190,252,110,350,200,350])},
+ {n:'쪼그려 앉은 자세',c:'sit',p:P([150,130,120,170,180,170,100,220,200,220,125,255,178,255,130,260,170,260,92,240,208,240,115,350,188,350])},
+ {n:'한쪽 무릎 꿇은 자세',c:'sit',p:P([150,95,122,135,178,135,115,190,190,190,130,240,185,245,135,235,170,235,105,300,180,378,100,385,240,385])},
+ {n:'옆으로 몸 늘리기',c:'twist',p:P([140,78,115,118,170,112,95,170,200,60,100,220,185,15,135,210,172,208,130,290,182,292,125,372,198,372])},
+ {n:'런지 자세',c:'twist',p:P([150,90,122,130,178,130,110,185,190,185,118,230,185,235,135,225,168,225,80,285,200,320,78,370,255,370])},
+ {n:'던지기 직전',c:'twist',p:P([160,70,132,110,188,118,90,85,215,160,70,40,230,200,145,210,175,212,115,290,195,292,100,372,215,372])},
+ {n:'아라베스크',c:'twist',p:P([110,95,95,135,140,130,60,110,185,120,25,85,225,105,140,215,160,210,140,295,215,190,145,380,280,170])}
+];
+const MODES={pose:[['all','전체 랜덤'],['run','달리기'],['jump','점프'],['throw','던지기·치기'],['kick','차기'],['gym','체조·춤'],['fight','격투'],['man','마네킹']],cloth:[['all','전체']]};
+const RUB=[['origin','주름 시작점','어깨·팔꿈치·무릎·허리처럼 옷이 걸리거나 당겨지는 곳에서 주름이 시작하는가'],['tension','당김과 눌림','관절 바깥은 길게 당기고, 안쪽은 짧게 접히는가'],['flow','천의 흐름','천이 떨어지거나 날리는 방향이 참고와 같은가'],['body','옷 아래 몸','옷을 입었어도 골반·무릎 위치와 자세가 느껴지는가'],['shape','실루엣','옷을 포함한 외곽 형태(폭, 퍼짐, 끝단)가 참고와 비슷한가'],['simple','시간에 맞는 단순화','타이머 시간에 맞게 큰 주름 위주로 줄였는가']];
+let mode0='pose';try{mode0=localStorage.getItem('croquis-mode')==='cloth'?'cloth':'pose'}catch(e){}
+const S={mode:mode0,cat:'all',ref:null,draw:null,timer:null,history:[],lastPose:-1};
+const sub=(a,b)=>({x:a.x-b.x,y:a.y-b.y}),len=v=>Math.hypot(v.x,v.y),mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+const ang=(a,b,c)=>{const u=sub(a,b),v=sub(c,b);const d=Math.acos(Math.max(-1,Math.min(1,(u.x*v.x+u.y*v.y)/(len(u)*len(v)||1))));return d*180/Math.PI};
+const dirDeg=v=>Math.atan2(v.x,-v.y)*180/Math.PI; // 0 = straight up, + = leaning screen-right
+const wrap=d=>{d=((d+180)%360+360)%360-180;return d};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const col=n=>{const t=document.createElement('i');t.style.color=`var(${n})`;document.body.appendChild(t);const c=getComputedStyle(t).color;t.remove();return c};
+
+// ---------- canvas helpers
+function fit(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);const x=cv.getContext('2d');x.setTransform(d,0,0,d,0,0);return {x,W:r.width,H:r.height}}
+function boxFit(w,h,W,H,pad=0){const s=Math.min((W-pad*2)/w,(H-pad*2)/h);return {s,ox:(W-w*s)/2,oy:(H-h*s)/2}}
+
+// ---------- mannequin
+function limb(x,a,b,w,base,light){x.lineCap='round';x.strokeStyle=base;x.lineWidth=w;x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.stroke();x.strokeStyle=light;x.lineWidth=w*.42;x.beginPath();x.moveTo(a.x-w*.16,a.y-w*.12);x.lineTo(b.x-w*.16,b.y-w*.12);x.stroke()}
+function ball(x,p,r){const g=x.createRadialGradient(p.x-r*.35,p.y-r*.35,r*.1,p.x,p.y,r);g.addColorStop(0,'#f6e3c6');g.addColorStop(1,'#b98a5a');x.fillStyle=g;x.beginPath();x.arc(p.x,p.y,r,0,7);x.fill()}
+function drawMannequin(x,p,W,H){if(W<40||H<40)return;
+  x.fillStyle='#fdfdfb';x.fillRect(0,0,W,H);
+  const b=boxFit(300,400,W,H,10),T=k=>({x:b.ox+p[k].x*b.s,y:b.oy+p[k].y*b.s});
+  const q={};J.forEach(k=>q[k]=T(k));
+  const tl=len(sub(mid(q.rS,q.lS),mid(q.rH,q.lH)))||60*b.s,w=tl*.2;
+  const floor=Math.max(q.rA.y,q.lA.y)+w*.5;
+  x.fillStyle='rgba(60,50,40,.10)';x.beginPath();x.ellipse((q.rA.x+q.lA.x)/2,floor,Math.max(60*b.s,Math.abs(q.rA.x-q.lA.x)/2+30*b.s),9*b.s,0,0,7);x.fill();
+  x.strokeStyle='#e6e6e0';x.lineWidth=1;x.beginPath();x.moveTo(0,floor);x.lineTo(W,floor);x.stroke();
+  const base='#c99a68',light='#ecd2ad',far='#b98a5a',farL='#dcbf98';
+  limb(x,q.lH,q.lK,w*1.05,far,farL);limb(x,q.lK,q.lA,w*.85,far,farL);limb(x,q.lS,q.lE,w*.8,far,farL);limb(x,q.lE,q.lW,w*.65,far,farL);
+  // torso
+  const ms=mid(q.rS,q.lS),mh=mid(q.rH,q.lH);
+  x.fillStyle=base;x.strokeStyle=base;x.lineJoin='round';x.lineWidth=w*.9;
+  x.beginPath();x.moveTo(q.rS.x,q.rS.y);x.lineTo(q.lS.x,q.lS.y);x.lineTo(q.lH.x,q.lH.y);x.lineTo(q.rH.x,q.rH.y);x.closePath();x.fill();x.stroke();
+  const ch=mid(ms,{x:(ms.x*2+mh.x)/3,y:(ms.y*2+mh.y)/3});
+  x.fillStyle=light;x.beginPath();x.ellipse(ch.x-w*.15,ch.y,Math.max(w*.6,len(sub(q.rS,q.lS))*.32),tl*.18,Math.atan2(q.lS.y-q.rS.y,q.lS.x-q.rS.x),0,7);x.fill();
+  limb(x,ms,{x:ms.x+(q.head.x-ms.x)*.45,y:ms.y+(q.head.y-ms.y)*.45},w*.6,base,light);
+  limb(x,q.rH,q.rK,w*1.1,base,light);limb(x,q.rK,q.rA,w*.9,base,light);limb(x,q.rS,q.rE,w*.85,base,light);limb(x,q.rE,q.rW,w*.7,base,light);
+  ['rE','lE','rK','lK','rS','lS','rH','lH'].forEach(k=>ball(x,q[k],w*.42));
+  ['rW','lW'].forEach(k=>ball(x,q[k],w*.48));['rA','lA'].forEach(k=>ball(x,q[k],w*.45));
+  const hr=tl*.2,hd=sub(q.head,ms),ha=Math.atan2(hd.x,-hd.y);
+  const g=x.createRadialGradient(q.head.x-hr*.4,q.head.y-hr*.4,hr*.1,q.head.x,q.head.y,hr*1.2);g.addColorStop(0,'#f4dfbf');g.addColorStop(1,'#b98a5a');
+  x.fillStyle=g;x.beginPath();x.ellipse(q.head.x,q.head.y,hr*.82,hr,ha,0,7);x.fill();
+}
+function drawRef(){
+  const {x,W,H}=fit($('refCv'));
+  if(!S.ref)return;
+  if(S.ref.img){x.fillStyle='#fdfdfb';x.fillRect(0,0,W,H);const b=boxFit(S.ref.w,S.ref.h,W,H);x.drawImage(S.ref.img,b.ox,b.oy,S.ref.w*b.s,S.ref.h*b.s);}
+  else drawMannequin(x,S.ref.p,W,H);
+}
+const SETS={pose:[],cloth:[]};
+function caption(parts,link){const c=$('refCap');c.textContent=parts.join(' · ');if(link&&/^https:\/\//.test(link)){const a=document.createElement('a');a.href=link;a.target='_blank';a.rel='noopener';a.textContent='원본';c.append(' · ',a)}}
+function setPose(i){S.lastPose='m'+i;const po=POSES[i];S.ref={id:'m'+i,cat:S.mode==='pose'?'man':po.c,name:po.n,p:po.p,w:300,h:400};resetSession();caption([po.n,'3D 마네킹']);drawRef()}
+async function setPhoto(i){
+  const key=S.mode+i;S.lastPose=key;const ph=SETS[S.mode][i];const im=new Image();im.src=ph.f;
+  try{await im.decode()}catch(e){setStatus('참고 사진을 불러오지 못했어요.',true);return}
+  if(S.lastPose!==key)return;
+  const p={};J.forEach(k=>p[k]={x:ph.p[k][0]*ph.w,y:ph.p[k][1]*ph.h});
+  S.ref={id:ph.f,cat:ph.cat,thumb:ph.f,name:ph.t,p,w:ph.w,h:ph.h,img:im};resetSession();caption([ph.t,ph.c,ph.l==='Public domain'?'퍼블릭 도메인':ph.l],ph.u);drawRef();refreshButtons();
+}
+function pickPose(){
+  const set=SETS[S.mode],mans=POSES.map((po,i)=>'m'+i);let pool=[];
+  if(S.cat!=='man'){
+    if(S.cat!=='mine')set.forEach((ph,i)=>{if(S.cat==='all'||ph.cat===S.cat)pool.push(S.mode+i)});
+    LIB.items.forEach(it=>{if(it.m===S.mode&&(S.cat==='all'||S.cat==='mine'||it.cat===S.cat))pool.push('L:'+it.id)});
+  }
+  $('clothEmpty').hidden=!(S.mode==='cloth'&&!pool.length);
+  if(S.mode==='cloth'&&!pool.length){S.ref=null;S.lastPose='';const {x,W,H}=fit($('refCv'));x.fillStyle='#fff';x.fillRect(0,0,W,H);$('refCap').textContent='';refreshButtons();return}
+  if(S.mode==='pose'&&(S.cat==='man'||(S.cat==='all'&&Math.random()<.15)||!pool.length))pool=mans;
+  if(!pool.length)pool=mans;
+  if(pool.length>1)pool=pool.filter(k=>k!==S.lastPose);
+  const k=pool[Math.floor(Math.random()*pool.length)];
+  if(k.startsWith('L:'))setLib(k.slice(2));else if(k[0]==='m')setPose(+k.slice(1));else setPhoto(+k.slice(S.mode.length));
+}
+function renderModes(){
+  [...$('modes').children].forEach(b=>{const on=b.dataset.m===S.mode;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});
+  const n=LIB.items.filter(it=>it.m===S.mode).length;if(S.cat==='mine'&&!n)S.cat='all';
+  const has=k=>k==='all'||k==='man'||SETS[S.mode].some(ph=>ph.cat===k)||LIB.items.some(it=>it.m===S.mode&&it.cat===k);if(!has(S.cat)&&S.cat!=='mine')S.cat='all';
+  const list=[...MODES[S.mode].filter(([k])=>has(k)),...(n?[['mine',`내 사진 ${n}`]]:[])];
+  $('cats').innerHTML=list.map(([k,t])=>`<button data-c="${k}" class="${k===S.cat?'on':''}">${t}</button>`).join('');$('cats').hidden=list.length<2;
+}
+$('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ch=b.dataset.m!==S.mode;S.mode=b.dataset.m;if(ch){S.cat='all';try{localStorage.setItem('croquis-mode',S.mode)}catch(e){}renderModes();pickPose()}go('draw')});
+// ---------- screens: home → pick (mode) → draw, and the log
+const SCR={home:'scrHome',pick:'scrPick',draw:'scrDraw',log:'scrLog'};let scrNow='home';
+function go(n,fromPop){if(!SCR[n])n='home';
+  if(n!=='draw'&&S.session&&S.session.used==null&&!confirm('타이머가 돌아가고 있어요. 그래도 나갈까요?')){if(fromPop)try{history.pushState({s:scrNow},'')}catch(e){}return}
+  Object.entries(SCR).forEach(([k,id])=>$(id).hidden=k!==n);scrNow=n;$('foot').hidden=n!=='home';
+  if(!fromPop)try{history.pushState({s:n},'')}catch(e){}
+  if(n==='draw'){$('nowMode').textContent=S.mode==='cloth'?'옷 주름과 형태':'자세 · 관절과 구도';requestAnimationFrame(()=>{drawRef();drawDraw();drawOverlay()})}
+  if(n==='log')renderLog();
+  if(n==='pick')renderModes();
+  window.scrollTo(0,0);
+}
+try{history.replaceState({s:'home'},'')}catch(e){}
+addEventListener('popstate',e=>go(e.state?.s||'home',true));
+document.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)});
+$('goDraw').addEventListener('click',()=>go('pick'));$('goLog').addEventListener('click',()=>go('log'));
+$('cats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.cat=b.dataset.c;[...$('cats').children].forEach(c=>c.classList.toggle('on',c===b));pickPose()});
+$('nextPose').addEventListener('click',pickPose);
+
+// ---------- timer
+// ---------- drawing session: the app can't see the paper, so it times start → "done"
+const mmss=v=>Math.floor(v/60)+':'+String(Math.round(v%60)).padStart(2,'0');
+let actx=null;
+function beep(){try{if(!actx)return;const t0=actx.currentTime;[0,.28].forEach(d=>{const o=actx.createOscillator(),g=actx.createGain();o.frequency.value=880;g.gain.setValueAtTime(.0001,t0+d);g.gain.exponentialRampToValueAtTime(.25,t0+d+.02);g.gain.exponentialRampToValueAtTime(.0001,t0+d+.22);o.connect(g).connect(actx.destination);o.start(t0+d);o.stop(t0+d+.25)})}catch(e){}}
+function resetSession(){masc('mDraw','idle','준비되면 "그리기 시작"!','bDraw');clearInterval(S.timer);floatUpdate(null);S.session=null;$('timer').classList.add('hide');$('cover').hidden=true;$('tDone').hidden=true;$('tStart').textContent='그리기 시작';syncTime()}
+function endSession(ranOut){
+  const se=S.session;if(!se||se.used!=null)return;clearInterval(S.timer);
+  se.used=Math.min(se.limit,Math.round((Date.now()-se.start)/1000));$('tDone').hidden=!ranOut;$('tStart').textContent='다시 그리기';
+  const t=$('timer');t.classList.add('end');t.textContent=ranOut?'끝!':'완료 '+mmss(se.used);floatUpdate(ranOut?'끝!':'완료 '+mmss(se.used),'end');if(ranOut)notifyEnd();
+  if(ranOut){beep();if($('hideEnd').checked)$('cover').hidden=false}
+  masc('mDraw','idle',ranOut?'"다 그렸어요"를 눌러 주세요!!':'수고했어요! 그림을 올려 주세요','bDraw');
+  syncTime();
+}
+function syncTime(){
+  const se=S.session,n=$('timeNote');
+  if(se&&se.refId===S.ref?.id){
+    if(se.used==null){n.textContent='타이머가 도는 중이에요. 다 그리면 "다 그렸어요"를 눌러 주세요.';return}
+    const opts=[...$('drawTime').options].map(o=>+o.value).filter(v=>v>0);$('drawTime').value=String(opts.find(v=>v>=se.used)||600);
+    n.textContent=`타이머 기록 ${mmss(se.used)} / 제한 ${mmss(se.limit)}`;
+  }else n.textContent='타이머 없이 그렸다면 직접 골라 주세요.';
+}
+$('tStart').addEventListener('click',()=>{
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();actx.resume()}catch(e){}
+  deskOnStart();
+  clearInterval(S.timer);const limit=+$('dur').value;S.session={limit,start:Date.now(),used:null,refId:S.ref?.id};
+  const t=$('timer');t.classList.remove('hide','end');$('cover').hidden=true;$('tDone').hidden=false;$('tStart').textContent='처음부터';
+  const tick=()=>{const left=Math.max(0,limit-(Date.now()-S.session.start)/1000);t.textContent=mmss(Math.ceil(left));floatUpdate(mmss(Math.ceil(left)),'run');if(left<=0)endSession(true)};
+  tick();S.timer=setInterval(tick,250);syncTime();masc('mDraw','draw','집중! 인물의 형태나 주름을 잘 파악해 보아요~','bDraw');
+});
+$('tDone').addEventListener('click',()=>{if(S.session&&S.session.used!=null){$('tDone').hidden=true;masc('mDraw','idle','수고했어요! 그림을 올려 주세요','bDraw');$('drop').scrollIntoView({behavior:'smooth',block:'center'})}else endSession(false)});
+// ---------- floating timer: Document PiP → video PiP (browser); menu bar + notification (installed desktop app)
+let pipWin=null,pipVid=null,pipCv=null,desk=null,trayOn=false,floatState=null;
+const pipOk=()=>!!(window.documentPictureInPicture||(document.pictureInPictureEnabled&&HTMLCanvasElement.prototype.captureStream));
+function drawPipCanvas(txt,st){if(!pipCv)return;const x=pipCv.getContext('2d');x.fillStyle=st==='end'?'#2b5ce6':'#13235c';x.fillRect(0,0,320,180);x.fillStyle='#fff';x.font='700 76px "G11",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,160,82);x.font='500 22px "G11",sans-serif';x.fillStyle='rgba(255,255,255,.75)';x.fillText(S.ref?.name?.slice(0,22)||'크로키',160,148)}
+function floatUpdate(txt,st){
+  floatState=txt?{txt,st}:null;
+  if(pipWin&&!pipWin.closed){const d=pipWin.document;d.getElementById('pt').textContent=txt||'—';d.body.className=st||'';d.getElementById('pd').hidden=st!=='run'}
+  if(pipVid)drawPipCanvas(txt||'—',st);
+  if(desk?.tray&&trayOn){if(txt)desk.tray.set({title:'크로키 '+txt,toolTip:S.ref?.name||'',click:()=>desk.window.show().catch(()=>{})}).catch(()=>{trayOn=false});else desk.tray.remove().catch(()=>{})}
+}
+function notifyEnd(){try{desk?.notification?.show({body:'크로키 시간이 끝났어요. 그림을 찍어서 올려 주세요.'}).catch(()=>{})}catch(e){}}
+async function openFloat(){
+  const cur=floatState||{txt:$('timer').textContent,st:'run'};
+  if(window.documentPictureInPicture){try{
+      pipWin=await documentPictureInPicture.requestWindow({width:240,height:150});
+      const d=pipWin.document;d.head.innerHTML='<style>body{margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:#13235c;color:#fff;font:600 16px system-ui,sans-serif}body.end{background:#d63a20}#pt{font-size:56px;font-weight:700;font-variant-numeric:tabular-nums;line-height:1}button{font:inherit;font-size:15px;border:0;border-radius:8px;padding:8px 14px;background:#fff;color:#1b1c1f;cursor:pointer}</style>';
+      d.body.innerHTML='<div id="pt"></div><button id="pd">다 그렸어요</button>';
+      d.getElementById('pd').onclick=()=>endSession(false);
+      floatUpdate(cur.txt,cur.st);return;
+  }catch(e){pipWin=null}}
+  try{
+    if(!document.pictureInPictureEnabled)throw new Error('no pip');
+    if(!pipVid){pipCv=document.createElement('canvas');pipCv.width=320;pipCv.height=180;pipVid=document.createElement('video');pipVid.muted=true;pipVid.playsInline=true;pipVid.className='vh';document.body.append(pipVid);drawPipCanvas(cur.txt,cur.st);pipVid.srcObject=pipCv.captureStream(4)}
+    drawPipCanvas(cur.txt,cur.st);await pipVid.play();await pipVid.requestPictureInPicture();
+  }catch(e){showFloatNote('이 화면에서는 작은 창을 열 수 없어요. 컴퓨터의 Chrome·Edge에서 열거나, Claude 데스크톱 앱에 설치해 보세요.')}
+}
+function showFloatNote(t){const n=$('floatNote');n.textContent=t;n.hidden=false}
+$('tFloat').addEventListener('click',openFloat);
+async function deskOnStart(){ // called from the start click: permissions may ask here
+  if(!desk?.tray)return;
+  try{const st=await desk.permissions.state();const need=['menu-bar','notifications'].filter(k=>st[k]==='prompt');const r=need.length?await desk.permissions.request(need):st;trayOn=r['menu-bar']==='granted'}catch(e){trayOn=false}
+}
+(async()=>{try{desk=await window.claude?.use?.('desktop')}catch(e){}
+  if(pipOk())$('tFloat').hidden=false;
+  if(desk?.tray){$('tFloat').hidden=!pipOk();showFloatNote('데스크톱 앱에서는 타이머가 메뉴 막대에 표시되고, 시간이 끝나면 알림이 와요.');try{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');x.fillStyle='#d63a20';x.beginPath();x.arc(128,128,120,0,7);x.fill();x.strokeStyle='#fff';x.lineWidth=18;x.lineCap='round';x.beginPath();x.arc(128,136,72,0,7);x.stroke();x.beginPath();x.moveTo(128,136);x.lineTo(128,90);x.moveTo(128,136);x.lineTo(160,152);x.stroke();desk.app.dock.setIcon(c.toDataURL('image/png')).catch(()=>{})}catch(e){}}
+  else if(!pipOk()){try{const st=await desk?.install?.state();if(st==='available'){showFloatNote('휴대폰·이 브라우저에서는 다른 앱 위에 타이머를 띄울 수 없어요.');const b=document.createElement('button');b.textContent='데스크톱 앱으로 설치';b.onclick=()=>desk.install.request().catch(()=>{});$('floatNote').after(b)}}catch(e){}}
+})();
+$('peek').addEventListener('click',()=>{$('cover').hidden=true});
+function timeInfo(){const se=S.session;if(se&&se.refId===S.ref?.id&&se.used!=null)return {limit:se.limit,used:se.used};const v=+$('drawTime').value;return v?{limit:v,used:null}:null}
+function timeText(ti){if(!ti)return '시간 모름';return ti.used!=null?`${mmss(ti.used)} / ${mmss(ti.limit)}`:`약 ${mmss(ti.limit)}`}
+
+// ---------- MediaPipe (shipped with the page)
+let lmP=null;
+function progress(f){const b=$('loadBar');b.hidden=f==null||f>=1;b.firstElementChild.style.width=Math.round((f||0)*100)+'%'}
+async function landmarker(){
+  if(lmP)return lmP;
+  lmP=(async()=>{
+    setStatus('포즈 모델을 불러오는 중이에요 (처음 한 번, 약 9 MB)');
+    const base=new URL('mp/',document.baseURI).href;
+    const vis=await import(base+'vision_bundle.mjs');
+    const res=await fetch(base+'pose.b64.txt');if(!res.ok)throw new Error('model '+res.status);const total=12530932;
+    const rd=res.body.getReader();const parts=[];let got=0;
+    for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;progress(Math.min(.99,got/total))}
+    progress(null);const all=new Uint8Array(got);let o=0;for(const p of parts){all.set(p,o);o+=p.length}
+    const bin=atob(new TextDecoder().decode(all).trim());const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+    const fs=await vis.FilesetResolver.forVisionTasks(base+'wasm');
+    return vis.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetBuffer:buf,delegate:'CPU'},runningMode:'IMAGE',numPoses:1,minPoseDetectionConfidence:.2,minPosePresenceConfidence:.2});
+  })();
+  lmP.catch(()=>{lmP=null});
+  return lmP;
+}
+const MP={rS:12,lS:11,rE:14,lE:13,rW:16,lW:15,rH:24,lH:23,rK:26,lK:25,rA:28,lA:27};
+function contrast(src){const c=document.createElement('canvas');c.width=src.width;c.height=src.height;const x=c.getContext('2d');x.filter='grayscale(1) contrast(2.2) brightness(1.05)';x.drawImage(src,0,0);return c}
+async function detect(src){
+  const lm=await landmarker();
+  for(const s of [src,contrast(src)]){
+    const r=lm.detect(s);try{(r.segmentationMasks||[]).forEach(m=>m.close())}catch(e){}const L=r.landmarks&&r.landmarks[0];if(!L)continue;
+    const o={};for(const k in MP)o[k]={x:L[MP[k]].x*src.width,y:L[MP[k]].y*src.height};
+    o.head={x:(L[0].x+L[7].x+L[8].x)/3*src.width,y:(L[0].y+L[7].y+L[8].y)/3*src.height};
+    return o;
+  }
+  return null;
+}
+async function loadImage(file){
+  const url=URL.createObjectURL(file);const im=new Image();im.src=url;await im.decode();
+  const s=Math.min(1,1400/Math.max(im.naturalWidth,im.naturalHeight));const c=document.createElement('canvas');
+  c.width=Math.round(im.naturalWidth*s);c.height=Math.round(im.naturalHeight*s);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);return c;
+}
+
+// ---------- my reference library: photos the user collects, joints found once and saved
+const LIB={items:[]},LIBMEM={},LSL='croquis-lib',LIB_MAX=500;
+let libDoc=null,libLoaded=false;
+const okLib=it=>it&&typeof it.id==='string'&&/^[\w-]+$/.test(it.id)&&(it.m==='pose'||it.m==='cloth')&&typeof it.cat==='string'&&+it.w>0&&+it.h>0&&it.p&&J.every(k=>Array.isArray(it.p[k])&&isFinite(it.p[k][0])&&isFinite(it.p[k][1]));
+function libCats(m){return m==='cloth'?[['cloth','옷']]:MODES[m].filter(([k])=>k!=='all'&&k!=='man')}
+function libStore(){const keep=LIB.items.filter(it=>it.a);try{localStorage.setItem(LSL,JSON.stringify(keep))}catch(e){}if(libDoc&&libLoaded)libDoc.set({items:keep}).catch(()=>{})}
+try{LIB.items=JSON.parse(localStorage.getItem(LSL)||'[]').filter(okLib)}catch(e){}
+function libThumb(it){return LIBMEM[it.id]?.th||blobUrl(it.th||it.a)}
+async function setLib(id){$('clothEmpty').hidden=true;
+  const it=LIB.items.find(x=>x.id===id);if(!it)return;const key='L:'+id;S.lastPose=key;
+  let img=LIBMEM[id]?.img;
+  if(!img){if(!isBlob(it.a))return;img=new Image();img.src=blobUrl(it.a);try{await img.decode()}catch(e){setStatus('내 사진을 불러오지 못했어요.',true);return}}
+  if(S.lastPose!==key)return;
+  const p={};J.forEach(k=>p[k]={x:it.p[k][0]*it.w,y:it.p[k][1]*it.h});
+  S.ref={id:'L'+id,cat:it.cat,asset:isBlob(it.th||it.a)?(it.th||it.a):null,name:it.n||'내 사진',p,w:it.w,h:it.h,img};resetSession();
+  caption([it.n||'내 사진','내 사진 · '+catLabel(it.m,it.cat),it.x?'관절 추정(Claude)':'관절 자동 인식']);drawRef();refreshButtons();
+}
+function libRenderCats(){const m=$('libMode').value,cur=$('libCat').value;$('libCat').hidden=$('libCat').previousElementSibling.hidden=m==='cloth';$('libCat').innerHTML=libCats(m).map(([k,n])=>`<option value="${k}">${n}</option>`).join('');if([...$('libCat').options].some(o=>o.value===cur))$('libCat').value=cur}
+function libRender(){
+  const m=$('libMode').value,list=LIB.items.filter(it=>it.m===m);
+  const opts=c=>libCats(m).map(([k,n])=>`<option value="${k}"${k===c?' selected':''}>${n}</option>`).join('')+(libCats(m).some(([k])=>k===c)?'':`<option value="${esc(c)}" selected>${esc(catLabel(m,c))}</option>`);
+  $('libGrid').innerHTML=list.length?list.map(it=>{const th=libThumb(it);return `<div class="lc" data-id="${it.id}">${th?`<img src="${esc(th)}" alt="${esc(it.n||'')}" loading="lazy">`:'<span class="ph"></span>'}
+    <b>${esc(it.n||'내 사진')}</b>${it.x?'<em>관절 추정</em>':''}${it.a?'':'<em>이번 방문에만 보관</em>'}
+    <select aria-label="카테고리" data-act="cat">${opts(it.cat)}</select>
+    <div class="row"><button data-act="use">그리기</button><button data-act="del">삭제</button></div></div>`}).join(''):`<p class="empty">아직 ${m==='cloth'?'옷':'자세'} 모드 사진이 없어요.</p>`;
+}
+$('clothEmptyBtn').addEventListener('click',()=>openLib());
+function openLib(){$('libMode').value=S.mode;libRenderCats();const c=libCats(S.mode).find(([k])=>k===S.cat);if(c)$('libCat').value=c[0];libRender();$('libDlg').showModal()}
+$('refUpBtn').addEventListener('click',openLib);$('libOpen2').addEventListener('click',openLib);
+$('libX').addEventListener('click',()=>$('libDlg').close());
+$('libDlg').addEventListener('close',()=>{if(S.mode==='cloth'&&!S.ref){renderModes();pickPose()}});
+$('libDlg').addEventListener('click',e=>{if(e.target===$('libDlg'))$('libDlg').close()});
+$('libMode').addEventListener('change',()=>{libRenderCats();libRender()});
+$('libGrid').addEventListener('change',e=>{const sel=e.target.closest('select[data-act="cat"]');if(!sel)return;const it=LIB.items.find(x=>x.id===sel.closest('.lc').dataset.id);if(!it)return;it.cat=sel.value;libStore();if(S.ref?.id==='L'+it.id)S.ref.cat=it.cat});
+$('libGrid').addEventListener('click',async e=>{
+  const b=e.target.closest('button[data-act]');if(!b)return;const id=b.closest('.lc').dataset.id,it=LIB.items.find(x=>x.id===id);if(!it)return;
+  if(b.dataset.act==='use'){$('libDlg').close();if(it.m!==S.mode){S.mode=it.m;S.cat='mine';try{localStorage.setItem('croquis-mode',S.mode)}catch(e){}}renderModes();setLib(id);if(scrNow!=='draw')go('draw');return}
+  if(!b.classList.contains('warn')){b.classList.add('warn');b.textContent='정말 삭제';setTimeout(()=>{if(b.isConnected){b.classList.remove('warn');b.textContent='삭제'}},3000);return}
+  LIB.items=LIB.items.filter(x=>x!==it);delete LIBMEM[id];libStore();libRender();renderModes();
+  if(assets?.delete)[it.a,it.th].forEach(a=>{if(isBlob(a))Promise.resolve().then(()=>assets.delete(a)).catch(()=>{})});
+});
+function libMsg(t,err){const s=$('libStatus');s.textContent=t;s.classList.toggle('err',!!err)}
+let libBusy=false;
+async function libAdd(files){
+  files=[...files].filter(f=>/^image\//.test(f.type));if(!files.length||libBusy)return;
+  if(LIB.items.length+files.length>LIB_MAX){libMsg(`최대 ${LIB_MAX}장까지 저장해요. 지금 ${LIB.items.length}장이 있어요.`,true);files=files.slice(0,Math.max(0,LIB_MAX-LIB.items.length));if(!files.length)return}
+  libBusy=true;const m=$('libMode').value,cat=$('libCat').value,bar=$('libBar');bar.hidden=false;
+  await Promise.race([assetsP,new Promise(r=>setTimeout(r,3000))]);
+  let ok=0,est=0,skip=0,local=0;
+  for(let i=0;i<files.length;i++){
+    const f=files[i];libMsg(`${i+1} / ${files.length}장 관절 찾는 중… ${f.name}`);bar.firstElementChild.style.width=(i/files.length*100)+'%';
+    try{
+      const c=await loadImage(f);let p=await detect(c),x=false;
+      if(!p&&sample){libMsg(`${i+1} / ${files.length}장 · 자동으로 못 찾아 Claude가 추정하는 중… ${f.name}`);try{p=await claudeJoints(c,true);x=!!p}catch(e){p=null}}
+      if(!p){skip++;continue}
+      const it={id:'',m,cat,n:f.name.replace(/\.[^.]+$/,'').slice(0,40),w:c.width,h:c.height,p:{},x,t:Date.now()};
+      J.forEach(k=>it.p[k]=[+(p[k].x/c.width).toFixed(4),+(p[k].y/c.height).toFixed(4)]);
+      if(assets){try{it.a=(await assets.upload(await blobOf(c,1280))).id;it.th=(await assets.upload(await blobOf(c,300))).id}catch(e){}}
+      if(it.a)it.id=it.a;else{it.id='s'+Date.now().toString(36)+i;local++;const t=document.createElement('canvas');t.width=Math.round(c.width*Math.min(1,300/Math.max(c.width,c.height)));t.height=Math.round(c.height*t.width/c.width);t.getContext('2d').drawImage(c,0,0,t.width,t.height);LIBMEM[it.id]={img:c,th:t.toDataURL('image/jpeg',.8)}}
+      LIB.items.unshift(it);ok++;if(x)est++;libStore();libRender();
+    }catch(e){skip++}
+  }
+  bar.hidden=true;libBusy=false;renderModes();
+  if(/포즈 모델/.test($('status').textContent))setStatus('점을 끌어서 관절 위치를 고칠 수 있어요. 좌우는 그림 속 인물 기준이에요.');
+  libMsg(`${ok}장 추가했어요`+(est?` · ${est}장은 Claude 추정이라 점이 조금 어긋날 수 있어요`:'')+(skip?` · ${skip}장은 사람을 찾지 못해 건너뛰었어요`:'')+(local?` · 저장 기능을 쓸 수 없어 ${local}장은 이번 방문에만 보관돼요`:''),!ok);
+}
+$('libFile').addEventListener('change',e=>{const f=[...e.target.files];e.target.value='';libAdd(f)});
+['dragenter','dragover'].forEach(ev=>$('libDlg').addEventListener(ev,e=>{e.preventDefault();$('libDrop').classList.add('over')}));
+['dragleave','drop'].forEach(ev=>$('libDlg').addEventListener(ev,e=>{e.preventDefault();$('libDrop').classList.remove('over')}));
+$('libDlg').addEventListener('drop',e=>libAdd(e.dataTransfer.files));
+async function initLib(db,id){
+  libDoc=db.doc('data/users/'+id+'/croquisLib');
+  const snap=await Promise.race([libDoc.get(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
+  if(snap.metadata&&snap.metadata.fromCache)return;
+  const remote=snap.exists?(snap.data().items||[]).filter(okLib):[],seen=new Set(remote.map(it=>it.id));
+  const mine=LIB.items.filter(it=>it.a&&!seen.has(it.id)),mem=LIB.items.filter(it=>!it.a);
+  LIB.items=[...mem,...remote,...mine].sort((a,b)=>b.t-a.t).slice(0,LIB_MAX);libLoaded=true;
+  if(mine.length)libStore();else try{localStorage.setItem(LSL,JSON.stringify(LIB.items.filter(it=>it.a)))}catch(e){}
+  renderModes();if($('libDlg').open)libRender();
+}
+
+// ---------- drawing upload & joint editing
+function setStatus(t,err){const s=$('status');s.textContent=t;s.classList.toggle('err',!!err)}
+let drag=null,hover=null,view=null;
+function drawDraw(){
+  const cv=$('drawCv');const {x,W,H}=fit(cv);if(!S.draw)return;
+  x.fillStyle='#fdfdfb';x.fillRect(0,0,W,H);
+  const b=boxFit(S.draw.w,S.draw.h,W,H);view=b;x.drawImage(S.draw.img,b.ox,b.oy,S.draw.w*b.s,S.draw.h*b.s);
+  if(!S.draw.p)return;
+  const T=k=>({x:b.ox+S.draw.p[k].x*b.s,y:b.oy+S.draw.p[k].y*b.s});const red=col('--red');
+  x.strokeStyle=red;x.globalAlpha=.75;x.lineWidth=3;x.lineCap='round';
+  BONES.forEach(([a,c])=>{const A=T(a),C=T(c);x.beginPath();x.moveTo(A.x,A.y);x.lineTo(C.x,C.y);x.stroke()});
+  const ms=mid(T('rS'),T('lS')),hd=T('head');x.beginPath();x.moveTo(ms.x,ms.y);x.lineTo(hd.x,hd.y);x.stroke();x.globalAlpha=1;
+  J.forEach(k=>{const p=T(k),on=k===drag||k===hover;x.fillStyle='#fff';x.strokeStyle=red;x.lineWidth=3;x.beginPath();x.arc(p.x,p.y,on?10:7,0,7);x.fill();x.stroke();
+    if(on){x.font='600 14px "G11",sans-serif';const t=JN[k],tw=x.measureText(t).width;const lx=Math.min(W-tw-12,Math.max(4,p.x+12)),ly=Math.max(20,p.y-12);x.fillStyle='#13235c';x.fillRect(lx-4,ly-16,tw+8,22);x.fillStyle='#fff';x.fillText(t,lx,ly)}});
+}
+function pos(e){const r=$('drawCv').getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+function nearest(m){if(!S.draw?.p||!view)return null;let best=null,bd=26;J.forEach(k=>{const p=S.draw.p[k];const d=Math.hypot(view.ox+p.x*view.s-m.x,view.oy+p.y*view.s-m.y);if(d<bd){bd=d;best=k}});return best}
+$('drawCv').addEventListener('pointerdown',e=>{const k=nearest(pos(e));if(!k)return;drag=k;$('drawCv').setPointerCapture(e.pointerId);drawDraw()});
+$('drawCv').addEventListener('pointermove',e=>{const m=pos(e);if(drag){S.draw.p[drag]={x:Math.max(0,Math.min(S.draw.w,(m.x-view.ox)/view.s)),y:Math.max(0,Math.min(S.draw.h,(m.y-view.oy)/view.s))};drawDraw()}else{const h=nearest(m);if(h!==hover){hover=h;$('drawCv').style.cursor=h?'grab':'default';drawDraw()}}});
+$('drawCv').addEventListener('pointerup',()=>{drag=null;drawDraw()});
+function placeFromRef(){
+  if(!S.draw||!S.ref)return;const r=S.ref.p;const xs=J.map(k=>r[k].x),ys=J.map(k=>r[k].y);
+  const bw=Math.max(...xs)-Math.min(...xs),bh=Math.max(...ys)-Math.min(...ys);const s=Math.min(S.draw.w*.7/bw,S.draw.h*.8/bh);
+  const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;const o={};
+  J.forEach(k=>o[k]={x:S.draw.w/2+(r[k].x-cx)*s,y:S.draw.h/2+(r[k].y-cy)*s});S.draw.p=o;drawDraw();refreshButtons();
+}
+async function runDetect(){
+  if(!S.draw)return;setStatus('그림에서 관절을 찾는 중이에요…');
+  try{const p=await detect(S.draw.img);
+    if(p){S.draw.p=p;setStatus('관절을 찾았어요. 틀린 점은 끌어서 옮긴 뒤 채점하세요.')}
+    else{placeFromRef();setStatus(sample?'그림에서 관절을 못 찾았어요. 참고 포즈 모양으로 점을 놓았으니 직접 옮기거나, "AI에게 관절 찾기"를 눌러 보세요.':'그림에서 관절을 못 찾았어요. 참고 포즈 모양으로 점을 놓았으니 그림에 맞게 끌어서 옮겨 주세요.',true)}
+  }catch(err){placeFromRef();setStatus('포즈 모델을 쓸 수 없어서 점을 직접 옮겨야 해요 ('+err.message+').',true)}
+  drawDraw();refreshButtons();
+}
+async function takeDrawing(f){
+  if(!f||!f.type.startsWith('image/'))return;
+  if(S.session&&S.session.used==null)endSession(false);
+  try{const c=await loadImage(f);S.draw={img:c,w:c.width,h:c.height,p:null};$('drop').hidden=true;$('drawStage').style.aspectRatio=c.width+'/'+c.height;drawDraw();refreshButtons();runDetect()}
+  catch(err){setStatus('이미지를 읽지 못했어요: '+err.message,true)}
+}
+$('drawFile').addEventListener('change',e=>{takeDrawing(e.target.files[0]);e.target.value=''});
+const dz=$('drawStage');
+dz.addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
+dz.addEventListener('dragleave',()=>$('drop').classList.remove('over'));
+dz.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');takeDrawing(e.dataTransfer.files[0])});
+$('newDraw').addEventListener('click',()=>$('drawFile').click());
+$('reDetect').addEventListener('click',runDetect);
+$('placeRef').addEventListener('click',()=>{placeFromRef();setStatus('참고 포즈 모양으로 점을 놓았어요. 그림에 맞게 끌어서 옮겨 주세요.')});
+function refreshButtons(){const has=!!S.draw;$('newDraw').disabled=!has;$('reDetect').disabled=!has;$('placeRef').disabled=!has;$('aiJoints').disabled=!has;$('score').disabled=!(has&&S.draw.p&&S.ref)}
+
+// ---------- scoring
+const ANG=[['오른 팔꿈치','rS','rE','rW'],['왼 팔꿈치','lS','lE','lW'],['오른 무릎','rH','rK','rA'],['왼 무릎','lH','lK','lA'],['오른 어깨','rE','rS','rH'],['왼 어깨','lE','lS','lH'],['오른 골반','rK','rH','rS'],['왼 골반','lK','lH','lS']];
+const PRO=[['팔','arm',[['rS','rE'],['rE','rW'],['lS','lE'],['lE','lW']]],['다리','leg',[['rH','rK'],['rK','rA'],['lH','lK'],['lK','lA']]],['목·머리','head',[['head','MS']]],['어깨 너비','sh',[['rS','lS']]],['골반 너비','hip',[['rH','lH']]]];
+const GES=[['몸통 기울기',p=>sub(p.MS,p.MH)],['어깨선 기울기',p=>sub(p.lS,p.rS),'rS','lS'],['골반선 기울기',p=>sub(p.lH,p.rH),'rH','lH'],['머리 방향',p=>sub(p.head,p.MS)]];
+function prep(p){const q={...p};q.MS=mid(p.rS,p.lS);q.MH=mid(p.rH,p.lH);q.t=len(sub(q.MS,q.MH))||1;return q}
+const clamp01=v=>Math.max(0,Math.min(1,v));
+function compare(refP,drP){
+  const r=prep(refP),d=prep(drP);
+  const angles=ANG.map(([n,a,b,c])=>{const ra=ang(r[a],r[b],r[c]),da=ang(d[a],d[b],d[c]),diff=da-ra;return {n,j:b,ra,da,diff,s:100*clamp01(1-Math.abs(diff)/60)}});
+  const props=PRO.map(([n,k,segs])=>{const L=(q)=>segs.reduce((t,[a,b])=>t+len(sub(q[a],q[b])),0)/q.t;const rl=L(r),dl=L(d);if(rl<.12)return null;const ratio=dl/rl;return {n,k,ratio,s:100*clamp01(1-Math.abs(Math.log(ratio))/.45)}}).filter(Boolean);
+  const ges=GES.map(([n,f,a,b])=>{if(a&&len(sub(r[a],r[b]))/r.t<.15)return null;const line=v=>{v=wrap(v);return v>90?v-180:v<-90?v+180:v};let rd=dirDeg(f(r)),dd=dirDeg(f(d)),diff;if(a){rd=line(rd-90);dd=line(dd-90);diff=line(dd-rd)}else diff=wrap(dd-rd);return {n,rd,dd,diff,s:100*clamp01(1-Math.abs(diff)/25)}}).filter(Boolean);
+  const avg=a=>a.reduce((t,x)=>t+x.s,0)/(a.length||1);
+  const A=avg(angles),Pp=avg(props),G=avg(ges),total=.4*A+.3*Pp+.3*G;
+  const nr=k=>({x:(r[k].x-r.MH.x)/r.t,y:(r[k].y-r.MH.y)/r.t}),nd=k=>({x:(d[k].x-d.MH.x)/d.t,y:(d[k].y-d.MH.y)/d.t});
+  const jerr={};J.forEach(k=>jerr[k]=len(sub(nr(k),nd(k))));
+  return {A,P:Pp,G,total,angles,props,ges,jerr,nr:Object.fromEntries(J.map(k=>[k,nr(k)])),nd:Object.fromEntries(J.map(k=>[k,nd(k)]))};
+}
+
+// ---------- form (형태감): silhouettes compared in the same torso-normalised frame as the joints
+const FG={x0:-2.6,x1:2.6,y0:-3.3,y1:2.7,c:.06};FG.w=Math.round((FG.x1-FG.x0)/FG.c);FG.h=Math.round((FG.y1-FG.y0)/FG.c);
+function toGrid(get,W,H,P){const q=prep(P),g=new Uint8Array(FG.w*FG.h);
+  for(let j=0;j<FG.h;j++)for(let i=0;i<FG.w;i++){const nx=FG.x0+(i+.5)*FG.c,ny=FG.y0+(j+.5)*FG.c;const x=Math.round(q.MH.x+nx*q.t),y=Math.round(q.MH.y+ny*q.t);if(x>=0&&y>=0&&x<W&&y<H&&get(x,y))g[j*FG.w+i]=1}
+  return g}
+const refMaskCache={};
+let segP=null;
+function segmenter(){if(segP)return segP;segP=(async()=>{
+  const base=new URL('mp/',document.baseURI).href;const vis=await import(base+'vision_bundle.mjs');
+  const t=await (await fetch(base+'seg.b64.txt')).text();const bin=atob(t.trim());const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);
+  const fs=await vis.FilesetResolver.forVisionTasks(base+'wasm');
+  return vis.ImageSegmenter.createFromOptions(fs,{baseOptions:{modelAssetBuffer:buf,delegate:'CPU'},runningMode:'IMAGE',outputCategoryMask:true,outputConfidenceMasks:false})})();
+  segP.catch(()=>{segP=null});return segP}
+async function refGrid(){
+  const id=S.ref.id;if(refMaskCache[id])return refMaskCache[id];let g=null;
+  if(S.ref.img){const sg=await segmenter();const res=sg.segment(S.ref.img);const m=res.categoryMask;
+    try{const a=m.getAsUint8Array(),mw=m.width,mh=m.height,sx=mw/S.ref.w,sy=mh/S.ref.h;
+      // keep only the person region connected to the hips (other people are dropped)
+      const keep=new Uint8Array(mw*mh),q=prep(S.ref.p);let sxp=Math.round(q.MH.x*sx),syp=Math.round(q.MH.y*sy),seed=-1,bd=1e9;
+      const R0=Math.round(q.t*.6*sx);for(let y=Math.max(0,syp-R0);y<Math.min(mh,syp+R0);y++)for(let x=Math.max(0,sxp-R0);x<Math.min(mw,sxp+R0);x++)if(a[y*mw+x]===15){const d=(x-sxp)**2+(y-syp)**2;if(d<bd){bd=d;seed=y*mw+x}}
+      if(seed>=0){const st=[seed];while(st.length){const i=st.pop();if(keep[i]||a[i]!==15)continue;keep[i]=1;const x=i%mw;if(x>0)st.push(i-1);if(x<mw-1)st.push(i+1);if(i>=mw)st.push(i-mw);if(i<mw*(mh-1))st.push(i+mw)}
+        g=toGrid((x,y)=>keep[Math.min(mh-1,Math.floor(y*sy))*mw+Math.min(mw-1,Math.floor(x*sx))],S.ref.w,S.ref.h,S.ref.p)}}
+    finally{m&&m.close()}}
+  else{const c=document.createElement('canvas');c.width=S.ref.w;c.height=S.ref.h;const x=c.getContext('2d');drawMannequin(x,S.ref.p,c.width,c.height);const d=x.getImageData(0,0,c.width,c.height).data;
+    g=toGrid((px,py)=>{const o=(py*c.width+px)*4;return d[o]*.3+d[o+1]*.59+d[o+2]*.11<222},c.width,c.height,S.ref.p)}
+  if(g)refMaskCache[id]=g;return g}
+function drawGrid(){
+  const src=S.draw.img,P=S.draw.p,s=Math.min(1,360/Math.max(src.width,src.height)),W=Math.round(src.width*s),H=Math.round(src.height*s);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.drawImage(src,0,0,W,H);const d=x.getImageData(0,0,W,H).data;
+  const gr=new Float32Array(W*H);for(let i=0;i<W*H;i++)gr[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;
+  const I=new Float64Array((W+1)*(H+1));for(let y=0;y<H;y++){let row=0;for(let x2=0;x2<W;x2++){row+=gr[y*W+x2];I[(y+1)*(W+1)+x2+1]=I[y*(W+1)+x2+1]+row}}
+  const box=(A,x0,y0,x1,y1)=>A[y1*(W+1)+x1]-A[y0*(W+1)+x1]-A[y1*(W+1)+x0]+A[y0*(W+1)+x0];
+  const sp={};for(const k in P)sp[k]={x:P[k].x*s,y:P[k].y*s};const q=prep(sp),t=q.t;
+  const segs=[...BONES.map(([a,b])=>[sp[a],sp[b]]),[q.MS,sp.head]];
+  const dseg=(px,py,a,b)=>{const vx=b.x-a.x,vy=b.y-a.y,l2=vx*vx+vy*vy||1;let u=((px-a.x)*vx+(py-a.y)*vy)/l2;u=Math.max(0,Math.min(1,u));return Math.hypot(px-a.x-u*vx,py-a.y-u*vy)};
+  const R0=Math.max(6,Math.round(t*.25)),ink=new Uint8Array(W*H),near=t*.95;
+  for(let y=0;y<H;y++)for(let x2=0;x2<W;x2++){const x0=Math.max(0,x2-R0),x1=Math.min(W,x2+R0+1),y0=Math.max(0,y-R0),y1=Math.min(H,y+R0+1);const bg=box(I,x0,y0,x1,y1)/((x1-x0)*(y1-y0));
+    if(gr[y*W+x2]<bg-28&&gr[y*W+x2]<215){let m=1e9;for(const [a,b] of segs){m=Math.min(m,dseg(x2,y,a,b));if(m<near)break}if(m<near)ink[y*W+x2]=1}}
+  const Ii=new Int32Array((W+1)*(H+1));for(let y=0;y<H;y++){let row=0;for(let x2=0;x2<W;x2++){row+=ink[y*W+x2];Ii[(y+1)*(W+1)+x2+1]=Ii[y*(W+1)+x2+1]+row}}
+  const rd=Math.max(2,Math.round(t*.07)),dil=new Uint8Array(W*H);
+  for(let y=0;y<H;y++)for(let x2=0;x2<W;x2++){const x0=Math.max(0,x2-rd),x1=Math.min(W,x2+rd+1),y0=Math.max(0,y-rd),y1=Math.min(H,y+rd+1);if(box(Ii,x0,y0,x1,y1)>0)dil[y*W+x2]=1}
+  const out=new Uint8Array(W*H).fill(1),st=[];for(let x2=0;x2<W;x2++){st.push(x2,(H-1)*W+x2)}for(let y=0;y<H;y++){st.push(y*W,y*W+W-1)}
+  while(st.length){const i=st.pop();if(!out[i]||dil[i])continue;out[i]=0;const x2=i%W,y=(i-x2)/W;if(x2>0)st.push(i-1);if(x2<W-1)st.push(i+1);if(y>0)st.push(i-W);if(y<H-1)st.push(i+W)}
+  return toGrid((px,py)=>out[py*W+px],W,H,sp)}
+const JNAME={head:'머리',rS:'어깨',lS:'어깨',rE:'팔꿈치',lE:'팔꿈치',rW:'손',lW:'손',rH:'골반',lH:'골반',rK:'무릎',lK:'무릎',rA:'발목',lA:'발목'};
+function formCompare(rg,dg,R){
+  let inter=0,uni=0,ra=0,da=0;for(let i=0;i<rg.length;i++){const a=rg[i],b=dg[i];ra+=a;da+=b;if(a&&b)inter++;if(a||b)uni++}
+  if(ra<30)return null;
+  const iou=inter/(uni||1),ratio=da/ra;
+  let top=FG.h,bot=0;for(let j=0;j<FG.h;j++)for(let i=0;i<FG.w;i++)if(rg[j*FG.w+i]){top=Math.min(top,j);bot=Math.max(bot,j)}
+  const N=6,bands=[];for(let b=0;b<N;b++){const j0=Math.floor(top+(bot-top+1)*b/N),j1=Math.floor(top+(bot-top+1)*(b+1)/N);let wr=0,wd=0;
+    for(let j=j0;j<j1;j++)for(let i=0;i<FG.w;i++){wr+=rg[j*FG.w+i];wd+=dg[j*FG.w+i]}
+    if(wr<4)continue;const cy=FG.y0+((j0+j1)/2)*FG.c;let best='',bd=1e9;for(const k of J){const dy=Math.abs(R.nr[k].y-cy);if(dy<bd){bd=dy;best=JNAME[k]}}
+    const r=(wd+.5)/(wr+.5);bands.push({part:best,ratio:r,s:100*clamp01(1-Math.abs(Math.log(r))/.8)})}
+  const sI=100*clamp01((iou-.15)/.5),sA=100*clamp01(1-Math.abs(Math.log(ratio||.01))/.8),sB=bands.reduce((t,b)=>t+b.s,0)/(bands.length||1);
+  const worst=[...bands].sort((a,b)=>a.s-b.s)[0];
+  const items=[{n:'실루엣 겹침',k:'iou',v:iou,s:sI},{n:'부피감',k:'area',v:ratio,s:sA},{n:'부위별 폭',k:'band',v:worst,s:sB}];
+  return {F:.4*sI+.3*sA+.3*sB,iou,ratio,bands,worst,items,rg,dg}}
+async function measureForm(R){
+  try{const rg=await Promise.race([refGrid(),new Promise((_,j)=>setTimeout(()=>j(new Error('timeout')),15000))]);if(!rg)return null;
+    const f=formCompare(rg,drawGrid(),R);if(!f)return null;R.form=f;R.F=f.F;R.total=.3*R.A+.25*R.P+.25*R.G+.2*f.F;return f}
+  catch(e){console.warn('form',e);return null}}
+function formText(it){if(it.k==='iou')return `참고와 겉모양이 ${Math.round(it.v*100)}% 겹쳐요`;
+  if(it.k==='area'){const pc=Math.round(Math.abs(it.v-1)*100);return pc<8?'몸의 부피가 참고와 비슷해요':`몸의 면적이 참고보다 ${pc}% ${it.v<1?'얇아요':'두꺼워요'}`}
+  const w=it.v;if(!w)return '부위별 폭을 재지 못했어요';const pc=Math.round(Math.abs(w.ratio-1)*100);return pc<8?'부위별 폭이 참고와 비슷해요':`${w.part} 부근 폭이 참고보다 ${pc}% ${w.ratio<1?'좁아요':'넓어요'}`}
+function formFix(it){if(it.k==='iou')return '관절을 잇기 전에 인물 전체를 감싸는 큰 외곽 덩어리를 먼저 잡아 보세요.';
+  if(it.k==='area')return it.v<1?'뼈대 선 위에 몸통·팔다리의 두께를 원통처럼 덧입혀 보세요.':'외곽선을 몸에 더 붙이고, 옷과 근육 두께만큼만 살을 붙여 보세요.';
+  return '그 부위의 가장 넓은 폭을 짧은 가로선으로 먼저 재고 외곽을 그려 보세요.'}
+const side=v=>v>0?'화면 오른쪽으로':'화면 왼쪽으로';
+const TIPS={arm:'위팔은 몸통 길이의 절반쯤이에요. 팔꿈치를 허리선 높이에 먼저 찍고 팔을 이어 보세요.',leg:'골반에서 발목까지는 몸통보다 길어요. 머리끝에서 골반까지와 거의 같다고 잡아 보세요.',head:'목을 짧은 선으로 먼저 잡고, 그 끝에 머리 위치를 정해 보세요.',sh:'어깨선을 먼저 긋고 그 너비를 몸통 길이와 비교해 보세요.',hip:'골반선을 먼저 긋고 그 너비를 어깨 너비와 비교해 보세요.'};
+function angText(a){if(Math.abs(a.diff)<2)return `참고 ${Math.round(a.ra)}° → 내 그림 ${Math.round(a.da)}°, 거의 같아요`;const more=a.diff>0?'더 펴졌어요':'더 굽었어요';return `참고 ${Math.round(a.ra)}° → 내 그림 ${Math.round(a.da)}°, ${Math.round(Math.abs(a.diff))}° ${more}`}
+function propText(p){const pc=Math.round(Math.abs(p.ratio-1)*100);return pc<3?'참고와 거의 같은 길이예요':`몸통 길이에 비해 ${pc}% ${p.ratio<1?'짧아요':'길어요'}`}
+function gesText(g){const dg=v=>Math.abs(Math.round(v))<2?'거의 수직·수평':`${side(v)} ${Math.abs(Math.round(v))}°`;return `참고 ${dg(g.rd)} → 내 그림 ${dg(g.dd)}`}
+function ruleFeedback(R){
+  const cand=[...R.angles.map(a=>({s:a.s,kind:'a',x:a})),...R.props.map(p=>({s:p.s,kind:'p',x:p})),...R.ges.map(g=>({s:g.s,kind:'g',x:g})),...(R.form?R.form.items.map(f=>({s:f.s,kind:'f',x:f})):[])];
+  const txt=c=>c.kind==='f'?{title:`형태감 · ${c.x.n}`,detail:formText(c.x)}:c.kind==='a'?{title:`${c.x.n} 각도`,detail:angText(c.x)}:c.kind==='p'?{title:`${c.x.n} 비율`,detail:propText(c.x)}:{title:c.x.n,detail:gesText(c.x)};
+  const fix=c=>c.kind==='f'?formFix(c.x):c.kind==='p'?TIPS[c.x.k]:c.kind==='a'?`${c.x.n}를 그리기 전에 위아래 두 마디를 직선으로 먼저 그어 각도를 맞춰 보세요.`:c.x.n==='몸통 기울기'?'척추를 곡선 하나(액션 라인)로 먼저 긋고 시작해 보세요.':c.x.n==='머리 방향'?'목이 어느 쪽으로 기울었는지 선 하나로 먼저 잡아 보세요.':'어깨선과 골반선 기울기를 먼저 비교해 보세요. 보통 서로 반대로 기울어요.';
+  const sorted=[...cand].sort((a,b)=>b.s-a.s);
+  const good=sorted.filter(c=>c.s>=70).slice(0,2).map(c=>({...txt(c)}));
+  const bad=sorted.slice().reverse().filter(c=>c.s<85).slice(0,2).map(c=>({...txt(c),fix:fix(c)}));
+  if(!good.length)good.push({title:'끝까지 그렸어요',detail:'전체 점수는 낮지만 모든 관절이 들어간 완성된 크로키예요.'});
+  if(!bad.length)bad.push({title:'큰 문제는 없어요',detail:'모든 항목이 85점 이상이에요.',fix:'다음엔 더 짧은 타이머로 도전해 보세요.'});
+  return {good,bad,src:'규칙 기반 피드백'};
+}
+
+// ---------- rendering the result
+function renderScores(R,sampleMode){
+  $('sampleTag').hidden=!sampleMode;
+  $('total').innerHTML=Math.round(R.total)+'<small>%</small>';mascScore(R.total);
+  $('items').innerHTML=(R.F!=null?[['관절 각도',R.A,30],['신체 비율',R.P,25],['동세',R.G,25],['형태감',R.F,20]]:[['관절 각도',R.A,40],['신체 비율',R.P,30],['동세',R.G,30]]).map(([n,v,w])=>`<div class="item"><div class="lab"><span>${n} <span style="color:var(--mute)">· ${w}%</span></span><b>${Math.round(v)}</b></div><div class="bar"><i style="width:${v.toFixed(1)}%"></i></div></div>`).join('');
+  drawOverlay();
+}
+function drawOverlay(){
+  const R=S.res;if(!R)return;const {x,W,H}=fit($('ovCv'));if(W<40)return;x.fillStyle='#fdfdfb';x.fillRect(0,0,W,H);
+  const all=[...Object.values(R.nr),...Object.values(R.nd)];const xs=all.map(p=>p.x),ys=all.map(p=>p.y);
+  const bw=Math.max(...xs)-Math.min(...xs),bh=Math.max(...ys)-Math.min(...ys),s=Math.min((W-40)/bw,(H-40)/bh);
+  const cx=(Math.max(...xs)+Math.min(...xs))/2,cy=(Math.max(...ys)+Math.min(...ys))/2;const T=p=>({x:W/2+(p.x-cx)*s,y:H/2+(p.y-cy)*s});
+  const sk=(P,c,w,a)=>{x.strokeStyle=c;x.lineWidth=w;x.globalAlpha=a;x.lineCap='round';const t=k=>T(P[k]);BONES.forEach(([p,q])=>{const A=t(p),B=t(q);x.beginPath();x.moveTo(A.x,A.y);x.lineTo(B.x,B.y);x.stroke()});const ms=mid(t('rS'),t('lS')),hd=t('head');x.beginPath();x.moveTo(ms.x,ms.y);x.lineTo(hd.x,hd.y);x.stroke();x.beginPath();x.arc(hd.x,hd.y,s*.16,0,7);x.stroke();x.globalAlpha=1};
+  if(R.form){const c=FG.c*s;const cell=(g,fill)=>{x.fillStyle=fill;for(let j=0;j<FG.h;j++)for(let i=0;i<FG.w;i++)if(g[j*FG.w+i]){const p=T({x:FG.x0+i*FG.c,y:FG.y0+j*FG.c});x.fillRect(p.x,p.y,c+.6,c+.6)}};cell(R.form.rg,'rgba(169,189,247,.28)');cell(R.form.dg,'rgba(19,35,92,.10)')}
+  sk(R.nr,col('--blue'),10,.9);sk(R.nd,col('--ink'),3,.95);
+  const g=col('--good'),wa=col('--warn'),rd=col('--red');
+  J.forEach(k=>{const e=R.jerr[k],p=T(R.nd[k]);if(e<.15){x.fillStyle=g;x.fillRect(p.x-6,p.y-6,12,12);x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(p.x-6,p.y-6,12,12)}else if(e<.3){x.fillStyle='#fff';x.fillRect(p.x-7,p.y-7,14,14);x.strokeStyle=g;x.lineWidth=3;x.strokeRect(p.x-6,p.y-6,12,12)}else{x.fillStyle='#fff';x.fillRect(p.x-8,p.y-8,16,16);x.strokeStyle=col('--ink');x.lineWidth=3;x.strokeRect(p.x-7,p.y-7,14,14);x.beginPath();x.moveTo(p.x-4,p.y-4);x.lineTo(p.x+4,p.y+4);x.moveTo(p.x+4,p.y-4);x.lineTo(p.x-4,p.y+4);x.stroke()}});
+}
+function renderFeedback(F,loading){
+  const li=a=>a.map(i=>`<li><b>${esc(i.title)}</b><span>${esc(i.detail)}</span>${i.fix?`<em>→ ${esc(i.fix)}</em>`:''}</li>`).join('');
+  let cl='';
+  if(F.cloth)cl=`<h3>옷 주름과 형태</h3><ul class="rub">${F.cloth.map(c=>`<li class="${c.mark}"><i>${c.mark==='ok'?'✓':c.mark==='mid'?'△':'✗'}</i><div><b>${esc(c.name)}</b><span>${esc(c.note)}</span></div></li>`).join('')}</ul>`;
+  else if(F.clothNote)cl=`<h3>옷 주름과 형태</h3><p class="cap" style="margin:0 0 18px">${esc(F.clothNote)}</p>`;
+  $('fb').innerHTML=`${cl}<h3>잘한 점</h3><ul>${li(F.good)}</ul><h3>아쉬운 점</h3><ul class="bad">${li(F.bad)}</ul><div class="src">${esc(F.src)}${loading?' · Claude가 피드백을 다듬는 중…':''}</div>`;
+}
+function renderClothScore(v){
+  const it=$('items');it.querySelector('.judge')?.remove();if(v==null)return;
+  it.insertAdjacentHTML('beforeend',`<div class="item judge"><div class="lab"><span>옷·주름 <span style="color:var(--mute)">· Claude 판단, 총점 제외</span></span><b>${Math.round(v)}</b></div><div class="bar"><i style="width:${v.toFixed(1)}%"></i></div></div>`);
+}
+
+
+// ---------- mascot (original pixel character: a blue jelly in a beret)
+const MIMG={idle:1,blink:1,draw:1,happy:2,hmm:3,sad:4};
+function mascSvg(st){return `<img src="img/cat${MIMG[st]||1}.png" alt="" draggable="false">`}
+const mascState={};
+function masc(id,st,msg,bid){const el=$(id);if(!el)return;mascState[id]=st;const n=MIMG[st]||1;el.innerHTML=mascSvg(st);
+  el.classList.remove('m1','m2','m3','m4','draw','hop');el.classList.add('m'+n);
+  if(bid&&msg!=null)$(bid).textContent=msg}
+['mHome','mPick','mLog'].forEach(i=>masc(i,'idle'));masc('mDraw','idle');
+function mascScore(v){const t=Math.round(v);
+  if(t>=70)masc('mRes','happy',['우와, 거의 똑같아요!','한 끗 차이예요!','이 감각 그대로 가요!'][t%3],'bRes');
+  else if(t>=40)masc('mRes','hmm',['반쯤 왔어요. 빨간 표시만 고쳐 봐요.','큰 흐름은 잡았어요!','조금만 더 닮게!'][t%3].replace('빨간 표시','X 표시'),'bRes');
+  else masc('mRes','sad',['괜찮아요, 다음 장을 노려봐요!','큰 동세부터 다시 잡아 봐요.','한 번 더 해 볼까요?'][t%3],'bRes')}
+// ---------- Claude (sample)
+let sample=null;
+const blobOf=(c,max=900)=>new Promise(res=>{const s=Math.min(1,max/Math.max(c.width,c.height));const o=document.createElement('canvas');o.width=Math.round(c.width*s);o.height=Math.round(c.height*s);o.getContext('2d').drawImage(c,0,0,o.width,o.height);o.toBlob(res,'image/jpeg',.85)});
+function refCanvas(){if(S.ref.img)return S.ref.img;const c=document.createElement('canvas');c.width=600;c.height=800;drawMannequin(c.getContext('2d'),S.ref.p,600,800);return c}
+async function aiFeedback(R,base){
+  const data={총점:Math.round(R.total),관절각도:Math.round(R.A),신체비율:Math.round(R.P),동세:Math.round(R.G),
+    각도:R.angles.map(a=>({부위:a.n,참고:Math.round(a.ra),그림:Math.round(a.da),차이:Math.round(a.diff),점수:Math.round(a.s)})),
+    비율:R.props.map(p=>({부위:p.n,참고대비:Math.round(p.ratio*100)+'%',점수:Math.round(p.s)})),
+    동세항목:R.ges.map(g=>({항목:g.n,차이도:Math.round(g.diff),점수:Math.round(g.s)})),
+    ...(R.form?{형태감:Math.round(R.F),형태감항목:R.form.items.map(f=>({항목:f.n,설명:formText(f),점수:Math.round(f.s)}))}:{})};
+  const prompt=`당신은 크로키(빠른 인체 드로잉) 선생님입니다. 첫 번째 이미지는 참고 포즈, 두 번째는 학생의 크로키입니다.
+아래는 두 이미지의 관절을 측정해 비교한 결과입니다. 좌우는 그림 속 인물 기준이고, 각도 차이가 +이면 학생 그림의 관절이 더 펴졌다는 뜻입니다. 비율은 몸통 길이를 기준으로 한 길이입니다.
+${JSON.stringify(data)}
+규칙:
+- 잘한 점 2개는 점수가 가장 높은 항목에서 고르고, 근거 숫자를 문장에 넣으세요.
+- 아쉬운 점 2개는 점수가 가장 낮은 항목에서 고르고, 어느 부위가 얼마나(°나 %) 어긋났는지 숫자로 말한 뒤, 고치는 방법(fix)을 한 문장으로 쓰세요.
+- 이미지를 보고 숫자가 놓친 점(선의 흐름, 동세의 느낌)이 있으면 detail에 짧게 덧붙여도 됩니다.
+- 형태감(외곽 실루엣·덩어리·부피) 측정값이 있으면, 잘한 점이나 아쉬운 점 중 하나는 형태감에서 고르고 이미지에서 보이는 근거(어느 부위 외곽이 얇거나 두꺼운지)를 짚으세요.
+- 한국어 존댓말(~요체), 각 문장은 짧게.
+JSON만 답하세요: {"good":[{"title":"","detail":""}],"bad":[{"title":"","detail":"","fix":""}]}`;
+  const cloth=S.mode==='cloth';
+  const clothPrompt=cloth?`
+이번 연습은 옷 크로키입니다. 위 자세 측정과 별도로, 두 이미지를 직접 비교해 옷 표현을 아래 기준마다 평가하세요. 연습 시간은 ${timeText(timeInfo())}였습니다 (실제 걸린 시간 / 제한 시간).
+${RUB.map(([k,n,d])=>`- ${k}: ${n} — ${d}`).join('\n')}
+mark는 ok(잘함), mid(부분적으로), no(놓침) 중 하나. note는 참고 사진의 어느 부위에서 무엇이 보이는데 그림에서는 어떤지 한 문장으로 짚으세요.
+잘한 점과 아쉬운 점 중 각각 최소 1개는 옷 표현에서 고르세요.`:'';
+  const fmt=cloth?`{"cloth":[{"k":"origin","mark":"ok","note":""}],"good":[{"title":"","detail":""}],"bad":[{"title":"","detail":"","fix":""}]}`:`{"good":[{"title":"","detail":""}],"bad":[{"title":"","detail":"","fix":""}]}`;
+  const imgs=[await blobOf(refCanvas()),await blobOf(S.draw.img)];
+  const v=await sample.json(prompt.replace(/JSON만 답하세요:[^\n]*$/,'')+clothPrompt+'\nJSON만 답하세요: '+fmt,{images:imgs,modelTier:'default'});
+  if(!v||!Array.isArray(v.good)||!Array.isArray(v.bad))throw new Error('bad answer');
+  const clean=a=>a.slice(0,3).map(i=>({title:String(i.title||''),detail:String(i.detail||''),fix:i.fix?String(i.fix):''}));
+  const out={good:clean(v.good),bad:clean(v.bad),src:cloth?'Claude 피드백 · 자세는 측정값, 옷은 기준표 판단':'Claude 피드백 · 측정값 근거'};
+  if(cloth&&Array.isArray(v.cloth)){const by=Object.fromEntries(v.cloth.map(c=>[String(c.k),c]));out.cloth=RUB.map(([k,n])=>{const c=by[k]||{};const m=['ok','mid','no'].includes(c.mark)?c.mark:'mid';return {k,name:n,mark:m,note:String(c.note||'')}});out.clothScore=out.cloth.reduce((t,c)=>t+(c.mark==='ok'?100:c.mark==='mid'?50:0),0)/out.cloth.length}
+  return out;
+}
+async function claudeJoints(c,photo){
+  const keys=J.map(k=>`${k}(${JN[k]})`).join(', '),w=c.naturalWidth||c.width,h=c.naturalHeight||c.height;
+  const v=await sample.json(`이 이미지는 ${photo?'사람이 나오는 사진':'사람을 그린 크로키(빠른 선 드로잉)'}입니다. ${photo?'가장 크게 나온 인물':'그림 속 인물'}의 관절 위치를 찾아 주세요. 좌우는 인물 기준입니다(정면을 보면 인물의 오른쪽은 화면 왼쪽). head는 머리의 중심입니다.
+키: ${keys}
+각 값은 이미지 너비와 높이에 대한 비율 [x, y] (0~1, 왼쪽 위가 0,0). 옷이나 다른 물체에 가려 보이지 않으면 가장 그럴듯한 위치를 추정하세요. 사람이 전혀 없으면 {"none":true}만 답하세요.
+JSON만 답하세요. 예: {"head":[0.5,0.1],"rS":[0.42,0.2], ...}`,{images:[await blobOf(c,1024)],modelTier:'default'});
+  if(v&&v.none)return null;
+  const o={};for(const k of J){const a=v&&v[k];if(!Array.isArray(a)||a.length<2||!isFinite(a[0])||!isFinite(a[1]))throw new Error('관절 '+JN[k]+' 누락');o[k]={x:clamp01(+a[0])*w,y:clamp01(+a[1])*h}}
+  return o;
+}
+$('aiJoints').addEventListener('click',async()=>{
+  if(!sample||!S.draw)return;const b=$('aiJoints');b.disabled=true;setStatus('Claude가 그림에서 관절 위치를 찾는 중이에요…');
+  try{
+    const o=await claudeJoints(S.draw.img,false);if(!o)throw new Error('none');
+    S.draw.p=o;drawDraw();refreshButtons();setStatus('Claude가 대략적인 위치를 잡았어요. 정확하진 않으니 틀린 점은 끌어서 고쳐 주세요.');
+  }catch(err){setStatus(err.code==='rate_limited'?'요청이 많아요. 잠시 뒤에 다시 눌러 주세요.':'Claude가 관절을 찾지 못했어요. 점을 직접 옮겨 주세요.',true)}
+  b.disabled=false;
+});
+$('score').addEventListener('click',async()=>{
+  if(!S.draw?.p||!S.ref)return;const R=compare(S.ref.p,S.draw.p);S.res=R;setStatus('형태감을 재는 중이에요…');await measureForm(R);setStatus(R.form?'채점했어요.':'채점했어요. 형태감은 재지 못했어요.');renderScores(R,false);
+  const F=ruleFeedback(R);if(S.mode==='cloth')F.clothNote=sample?'Claude가 옷 표현을 보는 중이에요…':'옷 평가는 Claude가 필요해요. Claude를 쓸 수 있는 화면에서 열어 주세요.';renderClothScore(null);renderFeedback(F,!!sample);$('resultBand').hidden=false;requestAnimationFrame(drawOverlay);$('result').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block:'start'});
+  const worst=[...R.angles].sort((a,b)=>a.s-b.s)[0];
+  const up=saveImages();
+  const entry={t:Date.now(),m:S.mode,cat:S.ref.cat,ref:{id:S.ref.id,name:S.ref.name,thumb:S.ref.thumb||null},time:timeInfo(),pose:S.ref.name,total:Math.round(R.total),A:Math.round(R.A),P:Math.round(R.P),G:Math.round(R.G),...(R.F!=null?{F:Math.round(R.F)}:{}),props:Object.fromEntries(R.props.map(p=>[p.k,+p.ratio.toFixed(3)])),worst:worst?.n};
+  if(sample){try{const A=await aiFeedback(R);renderFeedback(A,false);if(A.clothScore!=null){renderClothScore(A.clothScore);entry.cloth=Math.round(A.clothScore)}}catch(err){if(F.clothNote)F.clothNote='옷 평가를 받지 못했어요. 잠시 뒤 다시 채점해 주세요.';renderFeedback(F,false)}}
+  try{const r=await up;if(r.img)entry.img=r.img;if(r.ref)entry.ref.asset=r.ref}catch(e){}
+  addHistory(entry);
+});
+let assets;const assetsP=(async()=>{try{assets=await window.claude?.use?.('assets')}catch(e){}})();
+async function saveImages(){
+  await Promise.race([assetsP,new Promise(r=>setTimeout(r,3000))]);if(!assets)return {};
+  const out={};
+  try{out.img=(await assets.upload(await blobOf(S.draw.img,720))).id}catch(e){}
+  if(S.ref.asset)out.ref=S.ref.asset;
+  return out;
+}
+
+// ---------- history (Claude db, local fallback)
+let logDoc=null,dbLoaded=false,pending=[];
+const LS='croquis-coach-log';
+function loadLocal(){try{return JSON.parse(localStorage.getItem(LS)||'[]')}catch(e){return []}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S.history.slice(0,300)))}catch(e){}}
+function addHistory(e){S.history.unshift(e);S.history=S.history.slice(0,300);saveLocal();renderLog();if(logDoc&&dbLoaded)logDoc.set({items:S.history}).catch(()=>{});else pending.push(e)}
+const PN={arm:'팔',leg:'다리',head:'목·머리',sh:'어깨 너비',hip:'골반 너비'};
+function renderLog(){
+  const H=S.history;
+  {const d=H.length?new Date(H[0].t):null;$('homeLog').textContent=d?`최근 기록: ${d.getMonth()+1}/${d.getDate()}/${d.getFullYear()} · 총 ${H.length}장`:'아직 기록이 없어요'}
+  if(!H.length){$('logSum').textContent='';$('logCats').innerHTML='';$('gal').innerHTML='<p class="empty">아직 기록이 없어요. 첫 그림을 채점하면 카테고리 → 참고 사진 → 날짜별 그림으로 정리돼요.</p>';$('weak').innerHTML='<p class="empty">기록이 3개 이상 쌓이면 자주 짧게, 혹은 길게 그리는 부위를 알려줘요.</p>';return}
+  const fmt=t=>{const d=new Date(t);return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`};
+  renderGallery(fmt);
+  if(H.length<3){$('weak').innerHTML=`<p class="empty">기록이 3개 이상 쌓이면 보여줘요 (지금 ${H.length}개).</p>`;return}
+  const rows=Object.keys(PN).map(k=>{const v=H.map(e=>e.props&&e.props[k]).filter(x=>isFinite(x)&&x>0);if(v.length<2)return null;const m=Math.exp(v.reduce((t,x)=>t+Math.log(x),0)/v.length);return {k,m,n:v.length}}).filter(Boolean).sort((a,b)=>Math.abs(Math.log(b.m))-Math.abs(Math.log(a.m)));
+  const cnt={};H.forEach(e=>{if(e.worst)cnt[e.worst]=(cnt[e.worst]||0)+1});const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1])[0];
+  $('weak').innerHTML=rows.map(r=>{const pc=Math.round((r.m-1)*100),w=Math.min(50,Math.abs(pc)*1.25);return `<div class="wrow"><span>${PN[r.k]}</span><div class="dev"><i style="${pc<0?`right:50%;width:${w}%`:`left:50%;width:${w}%`};${Math.abs(pc)<6?'background:var(--good)':''}"></i></div><b>${pc===0?'같음':Math.abs(pc)+'% '+(pc<0?'짧게':'길게')}</b></div>`}).join('')+(top?`<p class="cap" style="margin-top:6px">각도가 가장 많이 어긋난 관절: <b style="color:var(--ink)">${esc(top[0])}</b> (${top[1]}번)</p>`:'');
+}
+// ---------- gallery: category → reference → drawings by date
+const isBlob=id=>typeof id==='string'&&/^[\w-]+$/.test(id);
+const blobUrl=id=>isBlob(id)?'/_blob/'+id:'';
+const okPath=f=>typeof f==='string'&&/^ref\/[\w.-]+\.jpg$/.test(f);
+const manThumbs={};
+function manThumb(id){if(manThumbs[id])return manThumbs[id];const i=+String(id).slice(1);if(!POSES[i])return '';const c=document.createElement('canvas');c.width=150;c.height=200;drawMannequin(c.getContext('2d'),POSES[i].p,150,200);return manThumbs[id]=c.toDataURL('image/jpeg',.8)}
+function refSrc(e){const r=e.ref||{};if(okPath(r.thumb))return r.thumb;if(r.asset)return blobUrl(r.asset);if(/^m\d+$/.test(r.id||''))return manThumb(r.id);return ''}
+function catLabel(m,c){if(c==='mine')return '내 사진';if(m==='cloth')return '옷';if(c==='man')return '마네킹';const f=(MODES[m]||[]).find(x=>x[0]===c);if(f)return f[1];const o={stand:'서기',move:'동작',sit:'앉기·숙이기',twist:'비틀기·뻗기'}[c];return o||'이전 기록'}
+S.logCat='all';
+function renderGallery(fmt){
+  const H=S.history,keyOf=e=>(e.m||'pose')+'|'+(e.cat||'old');
+  const cats={};H.forEach(e=>{const k=keyOf(e);cats[k]=(cats[k]||0)+1});
+  if(S.logCat!=='all'&&!cats[S.logCat])S.logCat='all';
+  $('logCats').innerHTML=[['all',`전체 (${H.length})`],...Object.entries(cats).map(([k,n])=>{const [m,c]=k.split('|');return [k,`${m==='cloth'?'옷':'자세'} · ${catLabel(m,c)} (${n})`]})].map(([k,n])=>`<button data-k="${esc(k)}" class="${k===S.logCat?'on':''}">${esc(n)}</button>`).join('');
+  const groups=new Map();H.filter(e=>S.logCat==='all'||keyOf(e)===S.logCat).forEach(e=>{const g=(e.m||'pose')+'|'+(e.ref?.id||e.pose);if(!groups.has(g))groups.set(g,[]);groups.get(g).push(e)});
+  const avg=H.slice(0,10).reduce((t,e)=>t+(+e.total||0),0)/Math.min(H.length,10);
+  $('logSum').textContent=`총 ${H.length}장 · 참고 ${new Set(H.map(e=>e.ref?.id||e.pose)).size}개 · 최근 ${Math.min(H.length,10)}장 평균 ${Math.round(avg)}%`;
+  $('gal').innerHTML=[...groups.values()].slice(0,40).map(list=>{
+    list.sort((a,b)=>b.t-a.t);const e0=list[0],best=Math.max(...list.map(e=>+e.total||0)),rs=refSrc(e0);
+    return `<div class="grp"><div class="gref">${rs?`<img src="${esc(rs)}" alt="" loading="lazy">`:'<span class="ph"></span>'}<div><b>${esc(e0.ref?.name||e0.pose||'')}</b><span>${e0.m==='cloth'?'옷':'자세'} · ${esc(catLabel(e0.m||'pose',e0.cat||'old'))}<br>그림 ${list.length}장 · 최고 ${best}%</span></div></div>
+    <div class="strip">${list.map(e=>`<button class="dc" data-t="${+e.t}">${e.img&&isBlob(e.img)?`<img src="${blobUrl(e.img)}" alt="${fmt(e.t)} 그림" loading="lazy">`:'<span class="ph">그림 없음</span>'}<b>${+e.total||0}%${e.cloth!=null?` <span>옷 ${+e.cloth||0}</span>`:''}</b><span>${fmt(e.t)}</span><span>${esc(timeText(e.time))}</span></button>`).join('')}</div></div>`}).join('');
+}
+$('logCats').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.logCat=b.dataset.k;renderLog()});
+$('gal').addEventListener('click',e=>{
+  const b=e.target.closest('.dc');if(!b)return;const en=S.history.find(x=>x.t===+b.dataset.t);if(!en)return;
+  const d=new Date(en.t),rs=refSrc(en);
+  $('dlgBody').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(en.ref?.name||en.pose||'')}</h2><button id="dlgX">닫기</button></div>
+  <div class="pair">${rs?`<img src="${esc(rs)}" alt="참고">`:'<div></div>'}${en.img&&isBlob(en.img)?`<img src="${blobUrl(en.img)}" alt="내 그림">`:'<div class="ph">저장된 그림이 없어요</div>'}</div>
+  <div class="meta"><span>${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span><span>시간 ${esc(timeText(en.time))}</span><b>유사도 ${+en.total||0}%</b><span>각도 ${+en.A||0} · 비율 ${+en.P||0} · 동세 ${+en.G||0}${en.cloth!=null?` · 옷 ${+en.cloth||0}`:''}</span></div>`;
+  $('dlg').showModal();$('dlgX').onclick=()=>$('dlg').close();
+});
+$('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
+async function initDb(){
+  try{
+    const u=await window.claude?.use?.('user');const db=await window.claude?.use?.('db');if(!u||!db)return;
+    const id=await u.id();if(!id)return;initLib(db,id).catch(()=>{});logDoc=db.doc('data/users/'+id+'/croquis');
+    const snap=await Promise.race([logDoc.get(),new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),10000))]);
+    if(snap.metadata&&snap.metadata.fromCache)return;
+    const remote=snap.exists?(snap.data().items||[]):[];const seen=new Set(remote.map(e=>e.t));
+    const merged=[...remote,...S.history.filter(e=>!seen.has(e.t))].sort((a,b)=>b.t-a.t).slice(0,300);
+    dbLoaded=true;const changed=merged.length!==remote.length;S.history=merged;saveLocal();renderLog();
+    if(changed||pending.length){pending=[];await logDoc.set({items:S.history})}
+  }catch(e){}
+}
+
+// ---------- boot
+renderModes();setPose(0);
+const okPose=o=>o&&o.p&&J.every(k=>Array.isArray(o.p[k]));
+const loadSet=(m,url)=>fetch(url).then(r=>r.ok?r.json():[]).then(a=>{if(!Array.isArray(a))return;SETS[m]=a.filter(okPose);if(S.mode===m){renderModes();if(S.lastPose==='m0')pickPose()}}).catch(()=>{});
+loadSet('pose','ref/sports.json');
+loadSet('cloth','ref/cloth.json');
+S.history=loadLocal();renderLog();
+{ // example result: the reference pose against a drawing with legs 15% short and a stiffer knee
+  const base=POSES[0].p,ex={};J.forEach(k=>ex[k]={...base[k]});
+  ['rK','lK','rA','lA'].forEach(k=>{const h=k[0]==='r'?base.rH:base.lH;ex[k].y=h.y+(base[k].y-h.y)*.85});
+  ex.lW={x:ex.lW.x-14,y:ex.lW.y+6};ex.head={x:ex.head.x-6,y:ex.head.y};
+  S.res=compare(base,ex);renderScores(S.res,true);renderFeedback(ruleFeedback(S.res),false);
+}
+refreshButtons();
+let rz=0;const ro=new ResizeObserver(()=>{cancelAnimationFrame(rz);rz=requestAnimationFrame(()=>{drawRef();drawDraw();drawOverlay()})});
+ro.observe($('refStage'));ro.observe($('drawStage'));ro.observe($('ovCv'));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{drawDraw();drawOverlay()});
+new MutationObserver(()=>{drawDraw();drawOverlay()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+(async()=>{try{const s=await window.claude?.use?.('sample');if(!s)return;const lim=await s.limits?.();if(lim&&lim.images===false)return;sample=s;$('aiJoints').hidden=false}catch(e){}})();
+initDb();
+}
+</script>
+</body>
+</html>
