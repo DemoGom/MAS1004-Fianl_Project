@@ -66,6 +66,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg{padding:18px;display:grid;gap:14px}
 .dlg .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dlg .pair img,.dlg .pair canvas{width:100%;max-height:60vh;object-fit:contain;background:var(--paper);border-radius:10px}
+.dfb{border-top:2px dashed var(--ink);padding-top:14px}.dfb>:last-child{margin-bottom:0}
 .dlg .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
 .weakbox{max-width:640px;margin-top:36px}
 .timer.end{background:#d63a20}
@@ -878,13 +879,17 @@ function drawOverlay(){
   const g=col('--good'),wa=col('--warn'),rd=col('--red');
   J.forEach(k=>{const e=R.jerr[k],p=T(R.nd[k]);if(e<.15){x.fillStyle=g;x.fillRect(p.x-6,p.y-6,12,12);x.strokeStyle='#fff';x.lineWidth=2;x.strokeRect(p.x-6,p.y-6,12,12)}else if(e<.3){x.fillStyle='#fff';x.fillRect(p.x-7,p.y-7,14,14);x.strokeStyle=g;x.lineWidth=3;x.strokeRect(p.x-6,p.y-6,12,12)}else{x.fillStyle='#fff';x.fillRect(p.x-8,p.y-8,16,16);x.strokeStyle=col('--ink');x.lineWidth=3;x.strokeRect(p.x-7,p.y-7,14,14);x.beginPath();x.moveTo(p.x-4,p.y-4);x.lineTo(p.x+4,p.y+4);x.moveTo(p.x+4,p.y-4);x.lineTo(p.x-4,p.y+4);x.stroke()}});
 }
-function renderFeedback(F,loading){
+function fbHtml(F,loading){
   const li=a=>a.map(i=>`<li><b>${esc(i.title)}</b><span>${esc(i.detail)}</span>${i.fix?`<em>→ ${esc(i.fix)}</em>`:''}</li>`).join('');
   let cl='';
   if(F.cloth)cl=`<h3>옷 주름과 형태</h3><ul class="rub">${F.cloth.map(c=>`<li class="${c.mark}"><i>${c.mark==='ok'?'✓':c.mark==='mid'?'△':'✗'}</i><div><b>${esc(c.name)}</b><span>${esc(c.note)}</span></div></li>`).join('')}</ul>`;
   else if(F.clothNote)cl=`<h3>옷 주름과 형태</h3><p class="cap" style="margin:0 0 18px">${esc(F.clothNote)}</p>`;
-  $('fb').innerHTML=`${cl}<h3>잘한 점</h3><ul>${li(F.good)}</ul><h3>아쉬운 점</h3><ul class="bad">${li(F.bad)}</ul><div class="src">${esc(F.src)}${loading?' · Claude가 피드백을 다듬는 중…':''}</div>`;
+  return `${cl}<h3>잘한 점</h3><ul>${li(F.good||[])}</ul><h3>아쉬운 점</h3><ul class="bad">${li(F.bad||[])}</ul><div class="src">${esc(F.src||'')}${loading?' · Claude가 피드백을 다듬는 중…':''}</div>`;
 }
+function renderFeedback(F,loading){$('fb').innerHTML=fbHtml(F,loading)}
+const cut=(v,n)=>String(v??'').slice(0,n);
+function packFb(F){if(!F)return null;const it=a=>(Array.isArray(a)?a:[]).slice(0,5).map(i=>({title:cut(i.title,80),detail:cut(i.detail,260),...(i.fix?{fix:cut(i.fix,200)}:{})}));
+  return {good:it(F.good),bad:it(F.bad),...(Array.isArray(F.cloth)?{cloth:F.cloth.slice(0,6).map(c=>({name:cut(c.name,40),note:cut(c.note,200),mark:['ok','mid','no'].includes(c.mark)?c.mark:'no'}))}:{}),src:cut(F.src,120)}}
 function renderClothScore(v){
   const it=$('items');it.querySelector('.judge')?.remove();if(v==null)return;
   it.insertAdjacentHTML('beforeend',`<div class="item judge"><div class="lab"><span>옷·주름 <span style="color:var(--mute)">· Claude 판단, 총점 제외</span></span><b>${Math.round(v)}</b></div><div class="bar"><i style="width:${v.toFixed(1)}%"></i></div></div>`);
@@ -963,8 +968,10 @@ $('score').addEventListener('click',async()=>{
   const prev=S.draw.saved&&S.draw.saved.ref===S.ref.id?S.draw.saved:null;
   const up=prev?Promise.resolve({img:prev.img,ref:prev.asset}):saveImages();
   const entry={t:Date.now(),m:S.mode,cat:S.ref.cat,ref:{id:S.ref.id,name:S.ref.name,thumb:S.ref.thumb||null},time:timeInfo(),pose:S.ref.name,total:Math.round(R.total),A:Math.round(R.A),P:Math.round(R.P),G:Math.round(R.G),...(R.F!=null?{F:Math.round(R.F)}:{}),props:Object.fromEntries(R.props.map(p=>[p.k,+p.ratio.toFixed(3)])),worst:worst?.n};
-  if(sample){try{const A=await aiFeedback(R);renderFeedback(A,false);if(A.clothScore!=null){renderClothScore(A.clothScore);entry.cloth=Math.round(A.clothScore)}}catch(err){if(F.clothNote)F.clothNote='옷 평가를 받지 못했어요. 잠시 뒤 다시 채점해 주세요.';renderFeedback(F,false)}}
+  let FF=F;
+  if(sample){try{const A=await aiFeedback(R);FF=A;renderFeedback(A,false);if(A.clothScore!=null){renderClothScore(A.clothScore);entry.cloth=Math.round(A.clothScore)}}catch(err){if(F.clothNote)F.clothNote='옷 평가를 받지 못했어요. 잠시 뒤 다시 채점해 주세요.';renderFeedback(F,false)}}
   try{const r=await up;if(r.img)entry.img=r.img;if(r.ref)entry.ref.asset=r.ref}catch(e){}
+  try{const pk=packFb(FF);if(pk)entry.fb=pk}catch(e){}
   if(prev)removeEntries([prev.t]);
   S.draw.saved={t:entry.t,ref:S.ref.id,img:entry.img,asset:entry.ref.asset};
   addHistory(entry);
@@ -1044,7 +1051,8 @@ $('gal').addEventListener('click',e=>{
   const d=new Date(en.t),rs=refSrc(en);
   $('dlgBody').innerHTML=`<div class="row" style="justify-content:space-between"><h2 style="margin:0">${esc(en.ref?.name||en.pose||'')}</h2><div class="row"><button id="dlgDel" class="del">이 기록 지우기</button><button id="dlgX">닫기</button></div></div>
   <div class="pair">${rs?`<img src="${esc(rs)}" alt="참고">`:'<div></div>'}${en.img&&isBlob(en.img)?`<img src="${blobUrl(en.img)}" alt="내 그림">`:'<div class="ph">저장된 그림이 없어요</div>'}</div>
-  <div class="meta"><span>${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span><span>시간 ${esc(timeText(en.time))}</span><b>유사도 ${+en.total||0}%</b><span>각도 ${+en.A||0} · 비율 ${+en.P||0} · 동세 ${+en.G||0}${en.cloth!=null?` · 옷 ${+en.cloth||0}`:''}</span></div>`;
+  <div class="meta"><span>${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span><span>시간 ${esc(timeText(en.time))}</span><b>유사도 ${+en.total||0}%</b><span>각도 ${+en.A||0} · 비율 ${+en.P||0} · 동세 ${+en.G||0}${en.cloth!=null?` · 옷 ${+en.cloth||0}`:''}</span></div>
+  ${en.fb?`<div class="fb dfb">${fbHtml(en.fb,false)}</div>`:'<p class="cap" style="margin:0">이 기록은 피드백 저장 기능이 생기기 전에 채점해서 피드백이 남아 있지 않아요.</p>'}`;
   $('dlg').showModal();$('dlgX').onclick=()=>$('dlg').close();
   $('dlgDel').onclick=()=>{if(!confirm('이 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.'))return;removeEntries([en.t]);$('dlg').close()};
 });
