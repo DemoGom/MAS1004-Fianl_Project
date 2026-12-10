@@ -67,6 +67,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 .dlg .pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .dlg .pair img,.dlg .pair canvas{width:100%;max-height:60vh;object-fit:contain;background:var(--paper);border-radius:10px}
 .dfb{border-top:2px dashed var(--ink);padding-top:14px}.dfb>:last-child{margin-bottom:0}
+.askd{max-width:min(440px,92vw)}
 .dlg .meta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:15px}
 .weakbox{max-width:640px;margin-top:36px}
 .timer.end{background:#d63a20}
@@ -383,6 +384,7 @@ button:hover,.big2 button:hover{background:#e4f3ff}
   <div><h2>자주 틀리는 부위</h2><p class="cap" style="margin:-6px 0 12px">가운데 선이 참고와 같은 길이예요. 왼쪽은 짧게, 오른쪽은 길게 그린 거예요.</p><div class="weak" id="weak"></div></div></div>
 </div></section>
 </div>
+<dialog id="askDlg" class="askd"><div class="dlg"><p id="askMsg" style="margin:0;font-size:17px;line-height:1.6"></p><div class="row" style="justify-content:flex-end"><button id="askNo">취소</button><button id="askOk" class="del">지우기</button></div></div></dialog>
 <dialog id="dlg"><div class="dlg" id="dlgBody"></div></dialog>
 <dialog id="libDlg" aria-labelledby="libH"><div class="dlg">
   <div class="row" style="justify-content:space-between"><h2 id="libH" style="margin:0">내 사진</h2><button id="libX">닫기</button></div>
@@ -501,8 +503,10 @@ function renderModes(){
 $('modes').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const ch=b.dataset.m!==S.mode;S.mode=b.dataset.m;if(ch){S.cat='all';try{localStorage.setItem('croquis-mode',S.mode)}catch(e){}renderModes();pickPose()}go('draw')});
 // ---------- screens: home → pick (mode) → draw, and the log
 const SCR={home:'scrHome',pick:'scrPick',draw:'scrDraw',log:'scrLog'};let scrNow='home';
-function go(n,fromPop){if(!SCR[n])n='home';
-  if(n!=='draw'&&S.session&&S.session.used==null&&!confirm('타이머가 돌아가고 있어요. 그래도 나갈까요?')){if(fromPop)try{history.pushState({s:scrNow},'')}catch(e){}return}
+function ask(msg,ok='지우기',cancel=true){return new Promise(res=>{const d=$('askDlg');$('askMsg').textContent=msg;$('askOk').textContent=ok;$('askOk').classList.toggle('del',ok==='지우기'||/지우|나갈/.test(ok));$('askNo').hidden=!cancel;
+  const done=v=>{d.close();$('askOk').onclick=$('askNo').onclick=d.oncancel=null;res(v)};$('askOk').onclick=()=>done(true);$('askNo').onclick=()=>done(false);d.oncancel=e=>{e.preventDefault();done(false)};d.showModal();$('askOk').focus()})}
+function go(n,fromPop,force){if(!SCR[n])n='home';
+  if(!force&&n!=='draw'&&S.session&&S.session.used==null){if(fromPop)try{history.pushState({s:scrNow},'')}catch(e){}ask('타이머가 돌아가고 있어요. 그래도 나갈까요?','나가기').then(v=>{if(v)go(n,false,true)});return}
   Object.entries(SCR).forEach(([k,id])=>$(id).hidden=k!==n);scrNow=n;$('foot').hidden=n!=='home';
   if(!fromPop)try{history.pushState({s:n},'')}catch(e){}
   if(n==='draw'){$('nowMode').textContent=S.mode==='cloth'?'옷 주름과 형태':'자세 · 관절과 구도';requestAnimationFrame(()=>{drawRef();drawDraw();drawOverlay()})}
@@ -1042,10 +1046,10 @@ async function findDups(){
   return dup;
 }
 $('dupBtn').onclick=async()=>{const b=$('dupBtn');b.disabled=true;b.textContent='찾는 중…';
-  try{const d=await findDups();if(!d.length)alert('중복된 그림이 없어요.');else if(confirm(`같은 그림을 여러 번 채점한 기록이 ${d.length}장 있어요. 가장 최근 채점만 남기고 지울까요?`))removeEntries(d)}
+  try{const d=await findDups();if(!d.length)await ask('중복된 그림이 없어요.','확인',false);else if(await ask(`같은 그림을 여러 번 채점한 기록이 ${d.length}장 있어요. 가장 최근 채점만 남기고 지울까요?`))removeEntries(d)}
   finally{b.disabled=false;b.textContent='중복 그림 정리'}};
 $('selOn').onclick=()=>{S.sel=new Set();selUI()};$('selOff').onclick=()=>{S.sel=null;selUI()};
-$('selDel').onclick=()=>{const n=S.sel.size;if(!n||!confirm(`고른 ${n}장을 지울까요? 지운 기록은 되돌릴 수 없어요.`))return;const ts=[...S.sel];S.sel=null;removeEntries(ts);selUI()};
+$('selDel').onclick=async()=>{const n=S.sel.size;if(!n||!await ask(`고른 ${n}장을 지울까요? 지운 기록은 되돌릴 수 없어요.`))return;const ts=[...S.sel];S.sel=null;removeEntries(ts);selUI()};
 $('gal').addEventListener('click',e=>{
   const b=e.target.closest('.dc');if(!b)return;if(S.sel){const t=+b.dataset.t;S.sel.has(t)?S.sel.delete(t):S.sel.add(t);selUI();return}const en=S.history.find(x=>x.t===+b.dataset.t);if(!en)return;
   const d=new Date(en.t),rs=refSrc(en);
@@ -1054,7 +1058,7 @@ $('gal').addEventListener('click',e=>{
   <div class="meta"><span>${d.getFullYear()}.${d.getMonth()+1}.${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}</span><span>시간 ${esc(timeText(en.time))}</span><b>유사도 ${+en.total||0}%</b><span>각도 ${+en.A||0} · 비율 ${+en.P||0} · 동세 ${+en.G||0}${en.cloth!=null?` · 옷 ${+en.cloth||0}`:''}</span></div>
   ${en.fb?`<div class="fb dfb">${fbHtml(en.fb,false)}</div>`:'<p class="cap" style="margin:0">이 기록은 피드백 저장 기능이 생기기 전에 채점해서 피드백이 남아 있지 않아요.</p>'}`;
   $('dlg').showModal();$('dlgX').onclick=()=>$('dlg').close();
-  $('dlgDel').onclick=()=>{if(!confirm('이 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.'))return;removeEntries([en.t]);$('dlg').close()};
+  $('dlgDel').onclick=async()=>{if(!await ask('이 기록을 지울까요? 지운 기록은 되돌릴 수 없어요.'))return;removeEntries([en.t]);$('dlg').close()};
 });
 $('dlg').addEventListener('click',e=>{if(e.target===$('dlg'))$('dlg').close()});
 async function initDb(){
