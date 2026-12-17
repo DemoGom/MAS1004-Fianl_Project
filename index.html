@@ -205,6 +205,19 @@ button.go:hover{background:#1f4cd0}
 .cover button{background:#fff;color:var(--ink);border-color:#fff;box-shadow:4px 4px 0 var(--red)}
 .drop{border:3px dashed var(--ink);border-radius:0;color:var(--mute);background:repeating-linear-gradient(45deg,#eef3fd 0 10px,#fff 10px 20px)}
 .drop b{color:var(--ink)}
+.pick2{cursor:default;gap:16px}
+.pick2>b{font-family:"G14";font-weight:400;font-size:22px}
+.pick2row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;width:100%;max-width:440px}
+.pick2row button{min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 10px;background:#fff;text-align:center}
+.pick2row button:hover{background:#e6e8ed}
+.pick2row svg{width:40px;height:40px;color:var(--ink);shape-rendering:crispEdges}
+.pick2row button b{font-size:17px}
+.pick2row button span{font-size:13px;color:var(--mute);line-height:1.45}
+#skCv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair;background:#fff}
+.sktools{justify-content:space-between;margin-top:10px}
+.sktools button,.sktools select{min-height:40px;padding:0 12px}
+.sktools button.on{background:#d3def5;color:var(--ink)}
+@media(max-width:640px){.pick2row button{min-height:130px}}
 .drop.over{border-color:var(--red);background:#e6edff}
 .chk input{accent-color:var(--red)}
 .bar{border-radius:0;background:#fff;border:2px solid var(--ink);height:12px}
@@ -346,7 +359,18 @@ button:hover,.big2 button:hover{background:#e4f3ff}
       <div class="row"><button id="newDraw" disabled>다른 그림</button><button id="score" class="go" disabled>채점하기</button></div>
     </div>
     <div class="stage" id="drawStage"><canvas id="drawCv"></canvas>
-      <label class="drop" id="drop" for="drawFile"><b>그림 사진을 올려주세요</b><span>여기를 누르거나 파일을 끌어다 놓으세요.<br>종이 그림은 위에서 똑바로 찍으면 관절을 더 잘 찾아요.</span></label>
+      <div class="drop pick2" id="drop"><b>내 그림을 어떻게 가져올까요?</b>
+        <div class="pick2row">
+          <button type="button" id="sketchBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M11 1h2v1h1v1h1v2h-1v1h-1v1h-1v1h-1v1H9v1H8v1H7v1H6v1H4v1H1v-3h1v-2h1V9h1V8h1V7h1V6h1V5h1V4h1V3h1V2h1z" fill="currentColor"/></svg><b>여기서 그릴래요</b><span>참고 사진을 보면서<br>펜이나 마우스로 바로 그려요</span></button>
+          <button type="button" id="photoBtn"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 2h6v2h4v10H1V4h4zM3 6v6h10V6zm5 1h1v1h1v2H9v1H7v-1H6V8h1V7z" fill="currentColor"/></svg><b>사진으로 올릴게요</b><span>종이 그림을 찍어 올려요<br>파일을 끌어다 놓아도 돼요</span></button>
+        </div>
+      </div>
+      <canvas id="skCv" hidden></canvas>
+    </div>
+    <div class="row sktools" id="skTools" hidden>
+      <div class="row"><button id="skPen" class="on" aria-pressed="true">펜</button><button id="skEraser" aria-pressed="false">지우개</button>
+      <select id="skSize" aria-label="선 굵기"><option value="2">가늘게</option><option value="4" selected>보통</option><option value="8">굵게</option></select></div>
+      <div class="row"><button id="skUndo" disabled>되돌리기</button><button id="skClear" disabled>다 지우기</button><button id="skBack">돌아가기</button><button id="skDone" class="go" disabled>그림 완성</button></div>
     </div>
     <input type="file" id="drawFile" accept="image/*" class="vh">
     <div class="bar" id="loadBar" hidden><i></i></div>
@@ -532,7 +556,7 @@ function endSession(ranOut){
   se.used=Math.min(se.limit,Math.round((Date.now()-se.start)/1000));$('tDone').hidden=!ranOut;$('tStart').textContent='다시 그리기';
   const t=$('timer');t.classList.add('end');t.textContent=ranOut?'끝!':'완료 '+mmss(se.used);floatUpdate(ranOut?'끝!':'완료 '+mmss(se.used),'end');if(ranOut)notifyEnd();
   if(ranOut){beep();if($('hideEnd').checked)$('cover').hidden=false}
-  masc('mDraw','idle',ranOut?'"다 그렸어요"를 눌러 주세요!!':'수고했어요! 그림을 올려 주세요','bDraw');
+  masc('mDraw','idle',ranOut?'"다 그렸어요"를 눌러 주세요!!':(SK.on?'수고했어요! "그림 완성"을 눌러 주세요':'수고했어요! 그림을 올리거나 여기서 그려 주세요'),'bDraw');
   syncTime();
 }
 function syncTime(){
@@ -551,7 +575,7 @@ $('tStart').addEventListener('click',()=>{
   const tick=()=>{const left=Math.max(0,limit-(Date.now()-S.session.start)/1000);t.textContent=mmss(Math.ceil(left));floatUpdate(mmss(Math.ceil(left)),'run');if(left<=0)endSession(true)};
   tick();S.timer=setInterval(tick,250);syncTime();masc('mDraw','draw','집중! 인물의 형태나 주름을 잘 파악해 보아요~','bDraw');
 });
-$('tDone').addEventListener('click',()=>{if(S.session&&S.session.used!=null){$('tDone').hidden=true;masc('mDraw','idle','수고했어요! 그림을 올려 주세요','bDraw');$('drop').scrollIntoView({behavior:'smooth',block:'center'})}else endSession(false)});
+$('tDone').addEventListener('click',()=>{if(S.session&&S.session.used!=null){$('tDone').hidden=true;masc('mDraw','idle',(SK.on?'수고했어요! "그림 완성"을 눌러 주세요':'수고했어요! 그림을 올리거나 여기서 그려 주세요'),'bDraw');$('drop').scrollIntoView({behavior:'smooth',block:'center'})}else endSession(false)});
 // ---------- floating timer: Document PiP → video PiP (browser); menu bar + notification (installed desktop app)
 let pipWin=null,pipVid=null,pipCv=null,desk=null,trayOn=false,floatState=null;
 const pipOk=()=>!!(window.documentPictureInPicture||(document.pictureInPictureEnabled&&HTMLCanvasElement.prototype.captureStream));
@@ -746,18 +770,51 @@ async function runDetect(){
   }catch(err){placeFromRef();setStatus('포즈 모델을 쓸 수 없어서 점을 직접 옮겨야 해요 ('+err.message+').',true)}
   drawDraw();refreshButtons();
 }
+function useDrawing(c,src){
+  if(S.session&&S.session.used==null)endSession(false);
+  skStop();S.draw={img:c,w:c.width,h:c.height,p:null,src};$('drop').hidden=true;$('drawStage').style.aspectRatio=c.width+'/'+c.height;drawDraw();refreshButtons();runDetect()}
 async function takeDrawing(f){
   if(!f||!f.type.startsWith('image/'))return;
-  if(S.session&&S.session.used==null)endSession(false);
-  try{const c=await loadImage(f);S.draw={img:c,w:c.width,h:c.height,p:null};$('drop').hidden=true;$('drawStage').style.aspectRatio=c.width+'/'+c.height;drawDraw();refreshButtons();runDetect()}
+  try{useDrawing(await loadImage(f),'photo')}
   catch(err){setStatus('이미지를 읽지 못했어요: '+err.message,true)}
 }
+// ---------- drawing right here: strokes kept for undo, drawn on a fixed-size white bitmap
+const SK={on:false,strokes:[],cur:null,eraser:false};
+function skPaint(x,st){x.lineCap='round';x.lineJoin='round';x.strokeStyle=st.e?'#fff':'#1b1c1f';
+  const P=st.pts;if(P.length===1){x.fillStyle=x.strokeStyle;x.beginPath();x.arc(P[0][0],P[0][1],st.w*P[0][2]/2,0,7);x.fill();return}
+  for(let i=1;i<P.length;i++){x.lineWidth=st.w*(P[i-1][2]+P[i][2])/2;x.beginPath();x.moveTo(P[i-1][0],P[i-1][1]);x.lineTo(P[i][0],P[i][1]);x.stroke()}}
+function skRedraw(){const cv=$('skCv'),x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);SK.strokes.forEach(st=>skPaint(x,st));skButtons()}
+function skButtons(){const n=SK.strokes.length;$('skUndo').disabled=!n;$('skClear').disabled=!n;$('skDone').disabled=!SK.strokes.some(st=>!st.e)}
+function skStart(){
+  const rw=S.ref?.w||3,rh=S.ref?.h||4,L=1000,cv=$('skCv');
+  if(!SK.strokes.length||cv.width!==Math.round(rw>=rh?L:L*rw/rh)||cv.height!==Math.round(rw>=rh?L*rh/rw:L)){cv.width=Math.round(rw>=rh?L:L*rw/rh);cv.height=Math.round(rw>=rh?L*rh/rw:L);SK.strokes=[]}
+  SK.on=true;$('drawStage').style.aspectRatio=cv.width+'/'+cv.height;$('drop').hidden=true;cv.hidden=false;$('skTools').hidden=false;skRedraw();
+  setStatus('참고 사진을 보면서 그려 보세요. 다 그리면 "그림 완성"을 눌러요. 펜으로 그리면 누르는 힘도 반영돼요.');
+}
+function skStop(){SK.on=false;$('skCv').hidden=true;$('skTools').hidden=true}
+function skPt(e){const cv=$('skCv'),r=cv.getBoundingClientRect();const pr=e.pointerType==='pen'&&e.pressure>0?.35+e.pressure*1.1:1;return [(e.clientX-r.left)/r.width*cv.width,(e.clientY-r.top)/r.height*cv.height,pr]}
+$('skCv').addEventListener('pointerdown',e=>{if(e.button>0)return;e.preventDefault();$('skCv').setPointerCapture(e.pointerId);
+  const w=+$('skSize').value*(SK.eraser?5:1)*$('skCv').width/700;SK.cur={e:SK.eraser,w,pts:[skPt(e)]};skPaint($('skCv').getContext('2d'),SK.cur)});
+$('skCv').addEventListener('pointermove',e=>{if(!SK.cur)return;const evs=e.getCoalescedEvents?e.getCoalescedEvents():[e];const x=$('skCv').getContext('2d');
+  for(const ev of (evs.length?evs:[e])){const p=skPt(ev),P=SK.cur.pts,q=P[P.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])<1)continue;P.push(p);skPaint(x,{e:SK.cur.e,w:SK.cur.w,pts:[q,p]})}});
+function skEnd(){if(!SK.cur)return;SK.strokes.push(SK.cur);SK.cur=null;skButtons()}
+$('skCv').addEventListener('pointerup',skEnd);$('skCv').addEventListener('pointercancel',skEnd);
+function skTool(er){SK.eraser=er;$('skPen').classList.toggle('on',!er);$('skEraser').classList.toggle('on',er);$('skPen').setAttribute('aria-pressed',String(!er));$('skEraser').setAttribute('aria-pressed',String(er))}
+$('skPen').addEventListener('click',()=>skTool(false));$('skEraser').addEventListener('click',()=>skTool(true));
+$('skUndo').addEventListener('click',()=>{SK.strokes.pop();skRedraw()});
+$('skClear').addEventListener('click',async()=>{if(await ask('그린 선을 모두 지울까요?','다 지우기','취소')){SK.strokes=[];skRedraw()}});
+$('skBack').addEventListener('click',()=>{skStop();showPicker();setStatus('그린 선은 남아 있어요. "여기서 그릴래요"를 누르면 이어서 그릴 수 있어요.')});
+$('skDone').addEventListener('click',()=>{const src=$('skCv'),c=document.createElement('canvas');c.width=src.width;c.height=src.height;c.getContext('2d').drawImage(src,0,0);SK.strokes=[];useDrawing(c,'sketch')});
+document.addEventListener('keydown',e=>{if(SK.on&&(e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();SK.strokes.pop();skRedraw()}});
+function showPicker(){S.draw=null;$('drop').hidden=false;$('drawStage').style.aspectRatio='';drawDraw();const cv=$('drawCv');cv.getContext('2d').clearRect(0,0,cv.width,cv.height);refreshButtons()}
+$('sketchBtn').addEventListener('click',skStart);
+$('photoBtn').addEventListener('click',()=>$('drawFile').click());
 $('drawFile').addEventListener('change',e=>{takeDrawing(e.target.files[0]);e.target.value=''});
 const dz=$('drawStage');
-dz.addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
+dz.addEventListener('dragover',e=>{e.preventDefault();if(SK.on)return;$('drop').classList.add('over')});
 dz.addEventListener('dragleave',()=>$('drop').classList.remove('over'));
 dz.addEventListener('drop',e=>{e.preventDefault();$('drop').classList.remove('over');takeDrawing(e.dataTransfer.files[0])});
-$('newDraw').addEventListener('click',()=>$('drawFile').click());
+$('newDraw').addEventListener('click',()=>{showPicker();setStatus('그림을 어떻게 가져올지 골라 주세요.')});
 $('reDetect').addEventListener('click',runDetect);
 $('placeRef').addEventListener('click',()=>{placeFromRef();setStatus('참고 포즈 모양으로 점을 놓았어요. 그림에 맞게 끌어서 옮겨 주세요.')});
 function refreshButtons(){const has=!!S.draw;$('newDraw').disabled=!has;$('reDetect').disabled=!has;$('placeRef').disabled=!has;$('aiJoints').disabled=!has;$('score').disabled=!(has&&S.draw.p&&S.ref)}
